@@ -14,10 +14,10 @@ static class LanguagePicker
     public static void Show(FrameworkElement anchor, IReadOnlyList<string> recent, bool withDetect, Action<string> picked, Action closed)
     {
         var search = new TextBox { Margin = new Thickness(8, 8, 8, 4), Padding = new Thickness(4, 3, 4, 3) };
-        AutomationProperties.SetName(search, "Buscar idioma");
+        AutomationProperties.SetName(search, "Search language");
         DockPanel.SetDock(search, Dock.Top);
         var list = new ListBox { MaxHeight = 340, MinWidth = 260, BorderThickness = new Thickness(0) };
-        AutomationProperties.SetName(list, "Idiomas");
+        AutomationProperties.SetName(list, "Languages");
         var popup = new Popup
         {
             PlacementTarget = anchor,
@@ -43,9 +43,9 @@ static class LanguagePicker
             if (query.Length == 0)
             {
                 if (withDetect) list.Items.Add(Languages.Detect);
-                Header("Recientes");
+                Header("Recent");
                 foreach (var language in recent) list.Items.Add(language);
-                Header("Todos los idiomas");
+                Header("All languages");
             }
             foreach (var language in Languages.All.Where(l => Languages.Matches(l, query))) list.Items.Add(language);
         }

@@ -12,7 +12,7 @@ Get-Process IMT -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe 
 Start-Sleep -Milliseconds 500
 
 & $dotnet publish (Join-Path $PSScriptRoot 'src\Imt\Imt.csproj') -c Release -o $dest --nologo -v quiet
-if ($LASTEXITCODE -ne 0) { throw 'La compilacion fallo; no se instalo nada nuevo.' }
+if ($LASTEXITCODE -ne 0) { throw 'Build failed; nothing new was installed.' }
 
 $shell = New-Object -ComObject WScript.Shell
 foreach ($folder in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) {
@@ -20,8 +20,8 @@ foreach ($folder in [Environment]::GetFolderPath('Desktop'), [Environment]::GetF
     $link.TargetPath = $exe
     $link.WorkingDirectory = $dest
     $link.IconLocation = "$exe,0"
-    $link.Description = 'Traduce una parte de la pantalla (Win+Shift+Q)'
+    $link.Description = 'Translates part of the screen (Win+Shift+Q)'
     $link.Save()
-    "Acceso directo: $($link.FullName)"
+    "Shortcut: $($link.FullName)"
 }
-"Instalado en: $dest"
+"Installed in: $dest"

@@ -5,16 +5,15 @@ namespace Imt.Core;
 
 public static class Languages
 {
-    public const string Detect = "Detectar idioma";
+    public const string Detect = "Detect language";
 
-    // Shown in Spanish, sent to the model in English: with Spanish names (e.g. "Inglés") the model
-    // sometimes answered in Spanish when translating from Chinese.
-    static readonly Dictionary<string, string> English = new()
+    // Spanish names used by earlier versions -> English names. Old settings files are migrated with it.
+    static readonly Dictionary<string, string> FromSpanish = new()
     {
         ["Afrikáans"] = "Afrikaans", ["Albanés"] = "Albanian", ["Alemán"] = "German", ["Amárico"] = "Amharic", ["Árabe"] = "Arabic",
         ["Armenio"] = "Armenian", ["Azerí"] = "Azerbaijani", ["Bengalí"] = "Bengali", ["Bielorruso"] = "Belarusian", ["Birmano"] = "Burmese",
-        ["Bosnio"] = "Bosnian", ["Búlgaro"] = "Bulgarian", ["Cantonés"] = "Cantonese (written in Traditional Chinese characters)", ["Catalán"] = "Catalan",
-        ["Checo"] = "Czech", ["Chino simplificado"] = "Simplified Chinese", ["Chino tradicional"] = "Traditional Chinese", ["Cingalés"] = "Sinhala",
+        ["Bosnio"] = "Bosnian", ["Búlgaro"] = "Bulgarian", ["Cantonés"] = "Cantonese", ["Catalán"] = "Catalan",
+        ["Checo"] = "Czech", ["Chino simplificado"] = "Chinese (Simplified)", ["Chino tradicional"] = "Chinese (Traditional)", ["Cingalés"] = "Sinhala",
         ["Coreano"] = "Korean", ["Croata"] = "Croatian", ["Danés"] = "Danish", ["Eslovaco"] = "Slovak", ["Esloveno"] = "Slovenian",
         ["Español"] = "Spanish", ["Esperanto"] = "Esperanto", ["Estonio"] = "Estonian", ["Euskera"] = "Basque", ["Filipino"] = "Filipino",
         ["Finlandés"] = "Finnish", ["Francés"] = "French", ["Galés"] = "Welsh", ["Gallego"] = "Galician", ["Georgiano"] = "Georgian",
@@ -31,13 +30,25 @@ public static class Languages
         ["Vietnamita"] = "Vietnamese", ["Yidis"] = "Yiddish", ["Yoruba"] = "Yoruba", ["Zulú"] = "Zulu",
     };
 
-    /// Names in Spanish, sorted the Spanish way.
-    public static readonly string[] All = English.Keys.Order(StringComparer.Create(new CultureInfo("es-ES"), CompareOptions.IgnoreNonSpace)).ToArray();
+    /// English names, shown in the app and sent to the model as they are.
+    public static readonly string[] All = FromSpanish.Values.Order(StringComparer.OrdinalIgnoreCase).ToArray();
 
-    /// The English name the model receives.
-    public static string ForModel(string language) => English.GetValueOrDefault(language, language);
+    /// Written Cantonese uses its own characters; the model gets that hint.
+    public static string ForModel(string language) =>
+        language == "Cantonese" ? "Cantonese (written in Traditional Chinese characters)" : language;
 
-    /// Accent- and case-insensitive, so "japo" finds "Japonés".
+    /// Settings saved by earlier versions hold Spanish names.
+    public static string Migrate(string language) => FromSpanish.GetValueOrDefault(language, language);
+
+    /// Default target for new users: the Windows display language when the app supports it, otherwise English.
+    public static string FromWindows()
+    {
+        var culture = CultureInfo.CurrentUICulture;
+        var name = (culture.IsNeutralCulture ? culture : culture.Parent).EnglishName; // es-MX -> Spanish, zh-CN -> Chinese (Simplified)
+        return All.Contains(name) ? name : "English";
+    }
+
+    /// Accent- and case-insensitive, so "japa" finds "Japanese".
     public static bool Matches(string language, string query) => Fold(language).Contains(Fold(query.Trim()));
 
     static string Fold(string s) => new string(s.Normalize(NormalizationForm.FormD)

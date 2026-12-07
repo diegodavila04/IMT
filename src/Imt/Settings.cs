@@ -11,8 +11,8 @@ namespace Imt;
 sealed class Settings
 {
     public string Hotkey { get; set; } = "Win+Shift+Q";
-    public string TargetLanguage { get; set; } = "Español";
-    public List<string> Recent { get; set; } = ["Español", "Inglés", "Japonés"];
+    public string TargetLanguage { get; set; } = Languages.FromWindows();
+    public List<string> Recent { get; set; } = ["English", "Spanish", "Japanese"];
     public string Model { get; set; } = Translator.DefaultModel;
     public string? ApiKeyProtected { get; set; }
 
@@ -29,7 +29,13 @@ sealed class Settings
 
     public static Settings Load()
     {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); }
+        try
+        {
+            var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new();
+            settings.TargetLanguage = Languages.Migrate(settings.TargetLanguage); // earlier versions saved Spanish names
+            settings.Recent = [.. settings.Recent.Select(Languages.Migrate).Distinct()];
+            return settings;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }
     }
 

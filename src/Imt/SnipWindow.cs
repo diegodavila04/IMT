@@ -25,7 +25,7 @@ sealed class SnipWindow : Window
         _done = done;
         _dim.Fill = new SolidColorBrush(Color.FromArgb((byte)(255 * Math.Clamp(settings.DimOpacity, 0, 0.85)), 0, 0, 0));
         _frame.Stroke = new SolidColorBrush(settings.AccentColor);
-        Title = "Recorte para traducir";
+        Title = "Snip to translate";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;

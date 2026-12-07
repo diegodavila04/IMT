@@ -4,11 +4,11 @@ using SkiaSharp;
 
 namespace Imt.Core;
 
-/// PaddleOCR PP-OCRv5 (chosen in Fase 0): Chinese/Japanese/English recognizer, plus the Latin one for snips without CJK text.
+/// PaddleOCR PP-OCRv5 (chosen in phase 0): Chinese/Japanese/English recognizer, plus the Latin one for snips without CJK text.
 public sealed class OcrEngine : IDisposable
 {
     readonly RapidOcr _cjk = new(), _latin = new();
-    // 4 threads + lines in parallel took a snip from ~1.2 s to ~0.12 s on the i7-1255U in Fase 0.
+    // 4 threads + lines in parallel took a snip from ~1.2 s to ~0.12 s on the i7-1255U in phase 0.
     readonly RapidOcrOptions _options = RapidOcrOptions.Default with { RecMaxDegreeOfParallelism = 4 };
     readonly Lock _gate = new();
 
@@ -27,7 +27,7 @@ public sealed class OcrEngine : IDisposable
     /// Encoded image (PNG, JPG...) -> text lines in reading order, boxes in image pixels.
     public List<OcrLine> Read(byte[] image)
     {
-        using var bmp = SKBitmap.Decode(image) ?? throw new ArgumentException("No es una imagen válida.", nameof(image));
+        using var bmp = SKBitmap.Decode(image) ?? throw new ArgumentException("Not a valid image.", nameof(image));
         lock (_gate)
         {
             var lines = Run(_cjk, bmp);

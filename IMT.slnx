@@ -1,6 +1,6 @@
 <Solution>
-  <Folder Name="/fase0/">
-    <Project Path="fase0/OcrSpike/OcrSpike.csproj" />
+  <Folder Name="/phase0/">
+    <Project Path="phase0/OcrSpike/OcrSpike.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Imt/Imt.csproj" />

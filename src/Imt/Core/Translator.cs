@@ -16,7 +16,7 @@ public sealed class TranslatorException(string message) : Exception(message);
 /// Groq chat completions (OpenAI-compatible API).
 public sealed class Translator(HttpClient http)
 {
-    public const string DefaultModel = "qwen/qwen3.8-27b"; // chosen in Fase 0 over gpt-oss-20b / gpt-oss-120b
+    public const string DefaultModel = "qwen/qwen3.8-27b"; // chosen in phase 0 over gpt-oss-20b / gpt-oss-120b
 
     const string Endpoint = "https://api.groq.com/openai/v1/chat/completions";
 
@@ -25,11 +25,11 @@ public sealed class Translator(HttpClient http)
         The user message gives the target language, optionally the source language, and numbered lines [n] in reading order.
         OCR may contain small mistakes: fix obvious ones using context. Known OCR limits: the Chinese reader cannot output the Cantonese characters 哋 and 喺 (哋 often appears as 呲 or 地), and Spanish text may lose ¿ ¡ ñ or spaces.
         Group consecutive lines that belong to the same sentence or text block (a sentence wrapped over several lines, or the columns of one vertical speech bubble) and translate each group as a whole. Never merge lines from different chat messages, buttons, menu items or speech bubbles.
-        Reply with JSON only, in exactly this shape: {"source_language": "<main language of the text, written in Spanish: Chino simplificado, Chino tradicional, Cantonés, Japonés, Coreano, Inglés, Español, or another language name in Spanish>", "groups": [{"ids": [<n>, ...], "text": "<translation>"}]}
+        Reply with JSON only, in exactly this shape: {"source_language": "<main language of the text, in English; when it applies use one of these names: Chinese (Simplified), Chinese (Traditional), Cantonese, Japanese, Korean, English, Spanish>", "groups": [{"ids": [<n>, ...], "text": "<translation>"}]}
         Every line id must appear in exactly one group, and groups follow reading order. Always write the translations in the target language, whatever the source language. Translate the way a native speaker would write it on a computer screen (say "click", not "tap"), keeping the tone (slang, politeness), names, numbers and emojis. If a line is already in the target language or has nothing to translate (numbers, times, usernames), return it unchanged. No explanations.
         """;
 
-    /// `target` and `source` are the Spanish names the app shows (e.g. "Inglés"); the model gets them in English.
+    /// `target` and `source` are the language names the app shows (see Languages).
     public async Task<Translation> TranslateAsync(IReadOnlyList<string> lines, string target, string? source, string apiKey, string model, CancellationToken ct)
     {
         var user = new StringBuilder($"Target language: {Languages.ForModel(target)}\n");
@@ -51,23 +51,23 @@ public sealed class Translator(HttpClient http)
 
         HttpResponseMessage response;
         try { response = await http.SendAsync(request, ct); }
-        catch (HttpRequestException) { throw new TranslatorException("Sin conexión con Groq. Revisa tu internet."); }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new TranslatorException("Groq tardó demasiado en responder. Intenta de nuevo."); }
+        catch (HttpRequestException) { throw new TranslatorException("No connection to Groq. Check your internet."); }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new TranslatorException("Groq took too long to answer. Try again."); }
 
         using (response)
         {
             var body = await response.Content.ReadAsStringAsync(ct);
             var code = (int)response.StatusCode;
-            if (code is 401 or 403) throw new TranslatorException("Tu clave de Groq no es válida. Revísala en Ajustes.");
-            if (code == 429) throw new TranslatorException($"Llegaste al límite gratuito de Groq. Intenta de nuevo {Wait(response)}.");
-            if (code >= 500) throw new TranslatorException("Groq tiene problemas en este momento. Intenta de nuevo.");
-            if (code >= 400) throw new TranslatorException($"Groq rechazó la solicitud ({code}). Si cambiaste el modelo en Ajustes, revisa su nombre.");
+            if (code is 401 or 403) throw new TranslatorException("Your Groq key is not valid. Check it in the panel.");
+            if (code == 429) throw new TranslatorException($"You reached Groq's free limit. Try again {Wait(response)}.");
+            if (code >= 500) throw new TranslatorException("Groq is having problems right now. Try again.");
+            if (code >= 400) throw new TranslatorException($"Groq rejected the request ({code}). If you changed the model in the panel, check its name.");
             return Parse(body, lines.Count);
         }
     }
 
     static string Wait(HttpResponseMessage r) =>
-        r.Headers.RetryAfter?.Delta is { } d ? $"en {Math.Ceiling(d.TotalSeconds)} s" : "en un momento";
+        r.Headers.RetryAfter?.Delta is { } d ? $"in {Math.Ceiling(d.TotalSeconds)} s" : "in a moment";
 
     /// Trust boundary: the model's JSON is validated. Unknown or repeated line ids are dropped; uncovered lines stay untranslated.
     public static Translation Parse(string body, int lineCount)
@@ -90,11 +90,11 @@ public sealed class Translator(HttpClient http)
                     var valid = ids.EnumerateArray().Select(Id).Where(id => id >= 1 && id <= lineCount && used.Add(id)).ToArray();
                     if (valid.Length > 0) groups.Add(new TranslatedGroup(valid, text.GetString()!));
                 }
-            return groups.Count > 0 ? new Translation(source, groups) : throw new TranslatorException("La traducción llegó vacía. Intenta de nuevo.");
+            return groups.Count > 0 ? new Translation(source, groups) : throw new TranslatorException("The translation came back empty. Try again.");
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
         {
-            throw new TranslatorException("La traducción llegó con un formato inesperado. Intenta de nuevo.");
+            throw new TranslatorException("The translation came back in an unexpected format. Try again.");
         }
     }
 

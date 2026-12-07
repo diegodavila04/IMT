@@ -17,7 +17,7 @@ function RoundRect([single]$x, [single]$y, [single]$w, [single]$h, [single]$r) {
 }
 $probe = [System.Drawing.Graphics]::FromImage((New-Object System.Drawing.Bitmap 1, 1))
 foreach ($it in $items) {
-  if ($installed -notcontains $it.font) { "{0}: falta la fuente '{1}', se omite" -f $it.id, $it.font; continue }
+  if ($installed -notcontains $it.font) { "{0}: font '{1}' is not installed, skipped" -f $it.id, $it.font; continue }
   $fs = if ($it.bold) { [System.Drawing.FontStyle]::Bold } else { [System.Drawing.FontStyle]::Regular }
   $font = New-Object System.Drawing.Font($it.font, [single]$it.size, $fs, [System.Drawing.GraphicsUnit]::Pixel)
   $lines = @($it.lines)

@@ -19,7 +19,7 @@ static class Program
     static ResultWindow? _result;
     static MainWindow? _panel;
     static string _lastError = "";
-    static readonly string ErrorLog = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IMT", "errores.log");
+    static readonly string ErrorLog = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IMT", "errors.log");
 
     /// Paused: the shortcut is off and the OCR models are out of memory until resumed from the panel.
     public static bool Paused => _ocr is null;
@@ -28,8 +28,8 @@ static class Program
     [STAThread]
     static void Main()
     {
-        using var single = new Mutex(true, @"Local\IMT.TraductorDePantalla", out var first);
-        using var showPanel = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\IMT.TraductorDePantalla.Mostrar");
+        using var single = new Mutex(true, @"Local\IMT.InstantMultilingualTranslator", out var first);
+        using var showPanel = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\IMT.InstantMultilingualTranslator.ShowPanel");
         if (!first)
         {
             // Already running (e.g. the shortcut was opened again): ask that copy to show its panel.
@@ -49,16 +49,16 @@ static class Program
                 File.AppendAllText(ErrorLog, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {_lastError}{Environment.NewLine}{Environment.NewLine}");
             }
             catch (Exception log) when (log is IOException or UnauthorizedAccessException) { } // logging must never fail a second time
-            _tray?.ShowBalloonTip(5000, "Algo falló (clic para ver el detalle)", e.Exception.Message, WinForms.ToolTipIcon.Error);
+            _tray?.ShowBalloonTip(5000, "Something went wrong (click for details)", e.Exception.Message, WinForms.ToolTipIcon.Error);
             e.Handled = true;
         };
         _settings = Settings.Load();
         _ocr = LoadOcr();
-        _hotkeyWindow = new HwndSource(new HwndSourceParameters("IMT atajo") { ParentWindow = Native.HWND_MESSAGE });
+        _hotkeyWindow = new HwndSource(new HwndSourceParameters("IMT hotkey") { ParentWindow = Native.HWND_MESSAGE });
         _hotkeyWindow.AddHook(OnMessage);
         _tray = CreateTray(app);
         if (!TryRegisterHotkey(_settings.Hotkey))
-            _tray.ShowBalloonTip(6000, "Atajo ocupado", $"{_settings.Hotkey} ya lo usa otra aplicación. Elige otro en el panel.", WinForms.ToolTipIcon.Warning);
+            _tray.ShowBalloonTip(6000, "Shortcut in use", $"Another app already uses {_settings.Hotkey}. Choose another one in the panel.", WinForms.ToolTipIcon.Warning);
 
         ThreadPool.RegisterWaitForSingleObject(showPanel, (_, _) => app.Dispatcher.BeginInvoke(OpenPanel), null, Timeout.Infinite, executeOnlyOnce: false);
         app.Dispatcher.BeginInvoke(OpenPanel); // opened from the shortcut: show the panel so it is clear the app started
@@ -79,14 +79,14 @@ static class Program
             HotkeyActive = false;
             var loaded = _ocr!;
             _ocr = null;
-            _ = loaded.ContinueWith(t => t.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion); // frees ~200 MB
+            _ = loaded.ContinueWith(t => t.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion); // frees the OCR models (~50 MB)
         }
         else
         {
             _ocr = LoadOcr();
             TryRegisterHotkey(_settings.Hotkey);
         }
-        _tray.Text = paused ? "Instant Multilingual Translator (en pausa)" : "Instant Multilingual Translator";
+        _tray.Text = paused ? "Instant Multilingual Translator (paused)" : "Instant Multilingual Translator";
     }
 
     static nint OnMessage(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -169,10 +169,10 @@ static class Program
     static WinForms.NotifyIcon CreateTray(Application app)
     {
         var menu = new WinForms.ContextMenuStrip();
-        menu.Items.Add("Abrir el panel", null, (_, _) => OpenPanel());
-        menu.Items.Add("Traducir una parte de la pantalla", null, (_, _) => _ = StartSnip(fromTray: true));
+        menu.Items.Add("Open panel", null, (_, _) => OpenPanel());
+        menu.Items.Add("Translate part of the screen", null, (_, _) => _ = StartSnip(fromTray: true));
         menu.Items.Add(new WinForms.ToolStripSeparator());
-        menu.Items.Add("Salir", null, (_, _) => app.Shutdown());
+        menu.Items.Add("Exit", null, (_, _) => app.Shutdown());
         var tray = new WinForms.NotifyIcon
         {
             Icon = Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), // app.ico, embedded in the .exe
@@ -181,11 +181,11 @@ static class Program
             Visible = true,
         };
         tray.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) _ = StartSnip(fromTray: true); };
-        // The notification cuts long errors: clicking it shows the whole text (also saved in errores.log).
+        // The notification cuts long errors: clicking it shows the whole text (also saved in errors.log).
         tray.BalloonTipClicked += (_, _) =>
         {
             if (_lastError.Length == 0) return;
-            MessageBox.Show($"{_lastError}\n\nTambién quedó guardado en:\n{ErrorLog}", "Instant Multilingual Translator: detalle del error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"{_lastError}\n\nAlso saved in:\n{ErrorLog}", "Instant Multilingual Translator: error details", MessageBoxButton.OK, MessageBoxImage.Error);
             _lastError = "";
         };
         return tray;

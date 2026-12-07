@@ -10,7 +10,7 @@ namespace Imt;
 sealed class MainWindow : Window
 {
     static readonly (string Name, string Hex)[] Accents =
-        [("Azul", "#8AB4F8"), ("Verde", "#81C995"), ("Morado", "#C58AF9"), ("Naranja", "#FCAD70"), ("Rosa", "#FF8BCB"), ("Blanco", "#FFFFFF")];
+        [("Blue", "#8AB4F8"), ("Green", "#81C995"), ("Purple", "#C58AF9"), ("Orange", "#FCAD70"), ("Pink", "#FF8BCB"), ("White", "#FFFFFF")];
     static readonly Brush Ok = new SolidColorBrush(Color.FromRgb(0x18, 0x80, 0x38));
     static readonly Brush Warn = new SolidColorBrush(Color.FromRgb(0xB0, 0x60, 0x00));
     static readonly Brush Bad = new SolidColorBrush(Color.FromRgb(0xC5, 0x22, 0x1F));
@@ -18,7 +18,7 @@ sealed class MainWindow : Window
 
     readonly Settings _settings;
     readonly TextBlock _status = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
-    readonly Button _snip = new() { Content = "Traducir ahora", Padding = new Thickness(12, 5, 12, 5) };
+    readonly Button _snip = new() { Content = "Translate now", Padding = new Thickness(12, 5, 12, 5) };
     readonly Button _pause = new() { MinWidth = 100, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0) };
 
     public MainWindow(Settings settings)
@@ -34,8 +34,8 @@ sealed class MainWindow : Window
         var target = new ComboBox { ItemsSource = Languages.All, SelectedItem = settings.TargetLanguage };
         var hotkey = new TextBox { Text = settings.Hotkey };
 
-        // Apariencia
-        var theme = new ComboBox { ItemsSource = new[] { "Oscuro", "Claro" }, SelectedIndex = settings.LightBar ? 1 : 0 };
+        // Appearance
+        var theme = new ComboBox { ItemsSource = new[] { "Dark", "Light" }, SelectedIndex = settings.LightBar ? 1 : 0 };
         var accent = new ComboBox();
         foreach (var (name, hex) in Accents)
         {
@@ -63,14 +63,14 @@ sealed class MainWindow : Window
         var dimValue = new TextBlock { Width = 44, TextAlignment = TextAlignment.Right };
 
         // Preview: a translated chat bubble inside the snip frame, and the toolbar.
-        var sampleText = new TextBlock { Text = "¡Hola! Así se verá la traducción.", TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Black };
+        var sampleText = new TextBlock { Text = "Hello! This is how the translation will look.", TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Black };
         var frame = new Border
         {
             Background = new SolidColorBrush(Color.FromRgb(0xEF, 0xE7, 0xDE)),
             BorderThickness = new Thickness(2),
             Child = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(14), HorizontalAlignment = HorizontalAlignment.Left, Child = sampleText },
         };
-        var barText = new TextBlock { Text = "✨ Japonés ▾   →   Español ▾     Ver original     Copiar     ✕", FontSize = 13 };
+        var barText = new TextBlock { Text = "✨ Japanese ▾   →   English ▾     Show original     Copy     ✕", FontSize = 13 };
         var bar = new Border { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = barText };
         void Preview()
         {
@@ -92,8 +92,8 @@ sealed class MainWindow : Window
         var key = new PasswordBox();
         var model = new TextBox { Text = settings.Model };
         var keyHint = settings.ApiKeyProtected is null
-            ? "Créala gratis en console.groq.com/keys y pégala aquí. Se guarda cifrada en tu PC."
-            : "Ya hay una clave guardada (cifrada). Escribe otra solo si quieres cambiarla.";
+            ? "Get one for free at console.groq.com/keys and paste it here. It is stored encrypted on your PC."
+            : "A key is already saved (encrypted). Type another one only to replace it.";
 
         var tabs = new TabControl
         {
@@ -101,31 +101,31 @@ sealed class MainWindow : Window
             Items =
             {
                 Tab("General",
-                    Caption("_Idioma destino", target), target, Hint("También lo cambias desde la barra de cada traducción."),
-                    Caption("_Atajo de teclado", hotkey), hotkey, Hint("Ejemplos: Win+Shift+Q, Ctrl+Alt+T.")),
-                Tab("Apariencia",
-                    Caption("_Tema de la barra", theme), theme,
-                    Caption("_Color del marco", accent), accent,
-                    Caption("_Fuente del texto traducido", font), font,
-                    Caption("_Tamaño del texto traducido", size), WithValue(size, sizeValue),
-                    Caption("_Oscurecer la pantalla al recortar", dim), WithValue(dim, dimValue),
-                    Caption("Vista previa", null), frame, bar),
-                Tab("Groq (IA)",
-                    Caption("_Clave de API", key), key, Hint(keyHint),
-                    Caption("_Modelo", model), model, Hint($"Recomendado: {Translator.DefaultModel}")),
+                    Caption("_Target language", target), target, Hint("You can also change it from the toolbar of each translation."),
+                    Caption("_Keyboard shortcut", hotkey), hotkey, Hint("Examples: Win+Shift+Q, Ctrl+Alt+T.")),
+                Tab("Appearance",
+                    Caption("_Toolbar theme", theme), theme,
+                    Caption("_Frame color", accent), accent,
+                    Caption("_Font of the translated text", font), font,
+                    Caption("_Size of the translated text", size), WithValue(size, sizeValue),
+                    Caption("_Darken the screen while snipping", dim), WithValue(dim, dimValue),
+                    Caption("Preview", null), frame, bar),
+                Tab("Groq (AI)",
+                    Caption("_API key", key), key, Hint(keyHint),
+                    Caption("_Model", model), model, Hint($"Recommended: {Translator.DefaultModel}")),
             },
         };
 
         var message = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 10, 16, 0) };
-        var save = new Button { Content = "Guardar", IsDefault = true, MinWidth = 100, Padding = new Thickness(12, 5, 12, 5) };
-        var quit = new Button { Content = "Cerrar la aplicación", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0) };
-        AutomationProperties.SetHelpText(quit, "Apaga el traductor por completo; se vuelve a abrir con el acceso directo.");
+        var save = new Button { Content = "Save", IsDefault = true, MinWidth = 100, Padding = new Thickness(12, 5, 12, 5) };
+        var quit = new Button { Content = "Close the app", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0) };
+        AutomationProperties.SetHelpText(quit, "Turns the translator off completely; open it again with its shortcut.");
         save.Click += (_, _) =>
         {
             void Fail(string text) { message.Foreground = Bad; message.Text = text; }
             var shortcut = hotkey.Text.Trim();
-            if (Hotkeys.Parse(shortcut) is null) { Fail("Atajo no válido. Ejemplos: Win+Shift+Q, Ctrl+Alt+T."); return; }
-            if (shortcut != settings.Hotkey && !Program.TryRegisterHotkey(shortcut)) { Fail($"{shortcut} ya lo usa otra aplicación. Prueba otro."); return; }
+            if (Hotkeys.Parse(shortcut) is null) { Fail("Invalid shortcut. Examples: Win+Shift+Q, Ctrl+Alt+T."); return; }
+            if (shortcut != settings.Hotkey && !Program.TryRegisterHotkey(shortcut)) { Fail($"Another app already uses {shortcut}. Try another one."); return; }
             if (key.Password.Length > 0) settings.ApiKey = key.Password;
             settings.Hotkey = shortcut;
             settings.Model = string.IsNullOrWhiteSpace(model.Text) ? Translator.DefaultModel : model.Text.Trim();
@@ -135,10 +135,10 @@ sealed class MainWindow : Window
             settings.TextScale = size.Value / 100;
             settings.DimOpacity = dim.Value / 100;
             if (target.SelectedItem is string language && language != settings.TargetLanguage) settings.UseTarget(language);
-            if (!settings.Save()) { Fail("No pude guardar los ajustes en tu carpeta de usuario."); return; }
+            if (!settings.Save()) { Fail("Couldn't save the settings in your user folder."); return; }
             key.Clear();
             message.Foreground = Ok;
-            message.Text = "Guardado ✓";
+            message.Text = "Saved ✓";
             RefreshStatus();
         };
         quit.Click += (_, _) => Application.Current.Shutdown();
@@ -158,7 +158,7 @@ sealed class MainWindow : Window
                 tabs,
                 message,
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(16, 10, 16, 0), Children = { save, quit } },
-                Hint("Si cierras esta ventana, el traductor sigue funcionando en la bandeja (icono 文).", new Thickness(16, 8, 16, 14)),
+                Hint("If you close this window, the translator keeps running in the system tray (文 icon).", new Thickness(16, 8, 16, 14)),
             },
         };
         Loaded += (_, _) =>
@@ -179,11 +179,11 @@ sealed class MainWindow : Window
     void RefreshStatus()
     {
         (_status.Text, _status.Foreground) =
-            Program.Paused ? ("⏸ En pausa: el atajo está apagado y el lector de texto no ocupa memoria.", Warn)
-            : _settings.ApiKey is null ? ("⚠ Falta tu clave de Groq: pégala en la pestaña Groq (IA) y pulsa Guardar.", Bad)
-            : !Program.HotkeyActive ? ($"⚠ {_settings.Hotkey} lo usa otra aplicación: cambia el atajo en General.", Bad)
-            : ($"● Activo: usa {_settings.Hotkey} para traducir una parte de la pantalla.", Ok);
-        _pause.Content = Program.Paused ? "Reanudar" : "Pausar";
+            Program.Paused ? ("⏸ Paused: the shortcut is off and the text reader is out of memory.", Warn)
+            : _settings.ApiKey is null ? ("⚠ Your Groq key is missing: paste it in the Groq (AI) tab and click Save.", Bad)
+            : !Program.HotkeyActive ? ($"⚠ Another app uses {_settings.Hotkey}: change the shortcut in General.", Bad)
+            : ($"● Active: press {_settings.Hotkey} to translate part of the screen.", Ok);
+        _pause.Content = Program.Paused ? "Resume" : "Pause";
         _snip.IsEnabled = !Program.Paused;
     }
 

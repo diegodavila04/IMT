@@ -6,12 +6,13 @@ using System.Text.Json;
 using RapidOcrNet;
 using SkiaSharp;
 
-// Fase 0 spike: compares PaddleOCR PP-OCRv6 small vs PP-OCRv5 (chino) on synthetic screenshots whose text is known,
-// and with --translate sends the PP-OCRv6 text to Groq to time the whole snip -> translation path.
+// Phase 0 spike: compares PaddleOCR configurations (PP-OCRv5 Chinese/Latin vs PP-OCRv6 small) on synthetic screenshots whose
+// text is known, and with --translate sends the text of the first configuration to Groq to time the whole snip -> translation path.
+// Usage: OcrSpike [phase0 folder] [--only=<configuration name prefix>] [--translate] [--options]
 Console.OutputEncoding = Encoding.UTF8;
 SelfCheck();
 
-var fase0 = args.FirstOrDefault(a => !a.StartsWith("--")) ?? @"D:\Projects\IMT\fase0";
+var phase0 = args.FirstOrDefault(a => !a.StartsWith("--")) ?? @"D:\Projects\IMT\phase0";
 var translate = args.Contains("--translate");
 if (args.Contains("--options"))
 {
@@ -20,9 +21,9 @@ if (args.Contains("--options"))
     Console.WriteLine($"PPOCRv6Small: {JsonSerializer.Serialize(RapidOcrModelSet.PPOCRv6Small)}");
     return;
 }
-var models = Path.Combine(fase0, "models");
+var models = Path.Combine(phase0, "models");
 var bundled = Path.Combine(AppContext.BaseDirectory, "models", "v5"); // det + cls shipped inside the RapidOcrNet package
-var cases = JsonSerializer.Deserialize<Case[]>(File.ReadAllText(Path.Combine(fase0, "test-images", "spec.json")),
+var cases = JsonSerializer.Deserialize<Case[]>(File.ReadAllText(Path.Combine(phase0, "test-images", "spec.json")),
     new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
 // Model sets use paths relative to the cwd by default, so every path is made absolute here.
@@ -46,12 +47,12 @@ Func<RapidOcr> Make(RapidOcrModelSet set, int threads) => () => { var o = new Ra
 var fast = RapidOcrOptions.Default with { RecMaxDegreeOfParallelism = 4 };
 var engines = new (string Name, Func<RapidOcr> Create, RapidOcrOptions Options)[]
 {
-    ("v5 chino, original", Make(v5Chinese, 0), RapidOcrOptions.Default),
-    ("v5 chino, 4 hilos + lineas en paralelo", Make(v5Chinese, 4), fast),
-    ("v5 latino, 4 hilos + lineas en paralelo", Make(v5Latin, 4), fast),
-    ("v6 small, ampliar a 736 (original)", Make(v6Small, 4), RapidOcrOptions.PPOCRv6 with { RecMaxDegreeOfParallelism = 4 }),
-    ("v6 small, ampliar a 480", Make(v6Small, 4), RapidOcrOptions.PPOCRv6 with { LimitSideLen = 480, RecMaxDegreeOfParallelism = 4 }),
-    ("v6 small, ampliar a 320", Make(v6Small, 4), RapidOcrOptions.PPOCRv6 with { LimitSideLen = 320, RecMaxDegreeOfParallelism = 4 }),
+    ("v5 chinese, original", Make(v5Chinese, 0), RapidOcrOptions.Default),
+    ("v5 chinese, 4 threads + parallel lines", Make(v5Chinese, 4), fast),
+    ("v5 latin, 4 threads + parallel lines", Make(v5Latin, 4), fast),
+    ("v6 small, upscale to 736 (original)", Make(v6Small, 4), RapidOcrOptions.PPOCRv6 with { RecMaxDegreeOfParallelism = 4 }),
+    ("v6 small, upscale to 480", Make(v6Small, 4), RapidOcrOptions.PPOCRv6 with { LimitSideLen = 480, RecMaxDegreeOfParallelism = 4 }),
+    ("v6 small, upscale to 320", Make(v6Small, 4), RapidOcrOptions.PPOCRv6 with { LimitSideLen = 320, RecMaxDegreeOfParallelism = 4 }),
 };
 
 var only = args.FirstOrDefault(a => a.StartsWith("--only="))?["--only=".Length..];
@@ -59,15 +60,15 @@ var ocrText = new Dictionary<string, string[]>(); // text of the first engine th
 foreach (var (name, create, options) in engines.Where(e => only is null || e.Name.StartsWith(only)))
 {
     using var ocr = create();
-    var outDir = Directory.CreateDirectory(Path.Combine(fase0, "results", string.Concat(name.Where(char.IsLetterOrDigit)))).FullName;
-    ocr.Detect(Path.Combine(fase0, "test-images", cases[0].Id + ".png"), options); // warm-up: the first call pays model init
+    var outDir = Directory.CreateDirectory(Path.Combine(phase0, "results", string.Concat(name.Where(char.IsLetterOrDigit)))).FullName;
+    ocr.Detect(Path.Combine(phase0, "test-images", cases[0].Id + ".png"), options); // warm-up: the first call pays model init
     Console.WriteLine($"\n===== {name} =====");
-    Console.WriteLine($"{"imagen",-22} {"ms",5} {"caract.",8} {"lineas exactas",15}");
+    Console.WriteLine($"{"image",-22} {"ms",5} {"chars",8} {"exact lines",15}");
     var mismatches = new List<string>();
     double totalMs = 0, totalF1 = 0;
     foreach (var c in cases)
     {
-        var img = Path.Combine(fase0, "test-images", c.Id + ".png");
+        var img = Path.Combine(phase0, "test-images", c.Id + ".png");
         OcrResult result = null!;
         var sw = Stopwatch.StartNew();
         for (var run = 0; run < 2; run++) result = ocr.Detect(img, options);
@@ -88,12 +89,12 @@ foreach (var (name, create, options) in engines.Where(e => only is null || e.Nam
         ocrText.TryAdd(c.Id, blocks);
         DrawBoxes(img, result, Path.Combine(outDir, c.Id + ".png"));
     }
-    Console.WriteLine($"{"PROMEDIO",-22} {totalMs / cases.Length,5:F0} {totalF1 / cases.Length,8:P0}");
-    Console.WriteLine("Lineas que no salieron exactas (esperado -> leido):");
+    Console.WriteLine($"{"AVERAGE",-22} {totalMs / cases.Length,5:F0} {totalF1 / cases.Length,8:P0}");
+    Console.WriteLine("Lines that were not exact (expected -> read):");
     mismatches.ForEach(Console.WriteLine);
 }
 
-if (translate) await TranslateAll(fase0, cases, ocrText);
+if (translate) await TranslateAll(phase0, cases, ocrText);
 
 // NFKC folds full-width punctuation (？ -> ?) so the score only counts real reading errors.
 static string Norm(string s) => new(s.Normalize(NormalizationForm.FormKC).Where(ch => !char.IsWhiteSpace(ch)).ToArray());
@@ -128,9 +129,9 @@ static int Lev(string a, string b)
 
 static void SelfCheck()
 {
-    if (Lev("kitten", "sitting") != 3 || Lev("", "abc") != 3) throw new Exception("Lev roto");
-    if (Math.Abs(Share("aab", "ab") - 2.0 / 3) > 1e-9) throw new Exception("Share roto");
-    if (Norm("Hola ？ ") != "Hola?") throw new Exception("Norm roto");
+    if (Lev("kitten", "sitting") != 3 || Lev("", "abc") != 3) throw new Exception("Lev is broken");
+    if (Math.Abs(Share("aab", "ab") - 2.0 / 3) > 1e-9) throw new Exception("Share is broken");
+    if (Norm("Hello ？ ") != "Hello?") throw new Exception("Norm is broken");
 }
 
 static void DrawBoxes(string imagePath, OcrResult result, string outPath)
@@ -148,19 +149,19 @@ static void DrawBoxes(string imagePath, OcrResult result, string outPath)
     File.WriteAllBytes(outPath, data.ToArray());
 }
 
-static async Task TranslateAll(string fase0, Case[] cases, Dictionary<string, string[]> ocrText)
+static async Task TranslateAll(string phase0, Case[] cases, Dictionary<string, string[]> ocrText)
 {
     const string SystemPrompt = """
         You are the translation engine of a screen translator. The user message gives a target language and numbered text blocks [n] that OCR read from one screenshot, in reading order. OCR may contain small mistakes.
-        Reply with JSON only, in exactly this shape: {"source_language": "<main language of the blocks, written in Spanish, e.g. Chino simplificado, Chino tradicional, Cantonés, Japonés, Inglés, Español>", "blocks": [{"id": <n>, "text": "<translation>"}]}
+        Reply with JSON only, in exactly this shape: {"source_language": "<main language of the blocks, in English, e.g. Chinese (Simplified), Chinese (Traditional), Cantonese, Japanese, English, Spanish>", "blocks": [{"id": <n>, "text": "<translation>"}]}
         Rules: translate every block into the target language the way a native speaker would say it, keeping the tone (slang, politeness), names, numbers and emojis. Use the context of all blocks and fix obvious OCR mistakes. If a block is already in the target language or has nothing to translate (numbers, times, usernames), return it unchanged. No explanations.
         """;
-    var keyLine = new[] { ".env", ".env.txt" }.Select(f => Path.Combine(fase0, "..", f)).Where(File.Exists)
+    var keyLine = new[] { ".env", ".env.txt" }.Select(f => Path.Combine(phase0, "..", f)).Where(File.Exists)
         .SelectMany(File.ReadAllLines).FirstOrDefault(l => l.TrimStart().StartsWith("GROQ_API_KEY"))
-        ?? throw new InvalidOperationException("Falta GROQ_API_KEY en .env o .env.txt junto a la carpeta fase0");
+        ?? throw new InvalidOperationException("GROQ_API_KEY is missing from .env or .env.txt next to the phase0 folder");
     using var http = new HttpClient { BaseAddress = new Uri("https://api.groq.com/openai/v1/") };
     http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", keyLine.Split('=', 2)[1].Trim().Trim('"', '\''));
-    Console.WriteLine("\n===== Traduccion con Groq (qwen/qwen3.8-27b) del texto leido por el OCR =====");
+    Console.WriteLine("\n===== Groq translation (qwen/qwen3.8-27b) of the OCR text =====");
     foreach (var c in cases)
     {
         var target = c.Id.Contains("_es_") ? "English" : "Spanish";
@@ -180,7 +181,7 @@ static async Task TranslateAll(string fase0, Case[] cases, Dictionary<string, st
         if (!resp.IsSuccessStatusCode) { Console.WriteLine($"[{c.Id}] HTTP {(int)resp.StatusCode}: {json}"); continue; }
         using var doc = JsonDocument.Parse(json);
         using var answer = JsonDocument.Parse(doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()!);
-        Console.WriteLine($"\n[{c.Id}] {sw.ElapsedMilliseconds} ms | detectado: {answer.RootElement.GetProperty("source_language").GetString()}");
+        Console.WriteLine($"\n[{c.Id}] {sw.ElapsedMilliseconds} ms | detected: {answer.RootElement.GetProperty("source_language").GetString()}");
         foreach (var b in answer.RootElement.GetProperty("blocks").EnumerateArray())
             Console.WriteLine($"  {b.GetProperty("text").GetString()}");
     }

@@ -8,11 +8,11 @@ obj/
 .env
 .env.txt
 
-# OCR models (~45 MB): recreate with fase0/download-models.ps1
-fase0/models/
+# OCR models (~45 MB): recreate with phase0/download-models.ps1
+phase0/models/
 
-# Fase 0 run output
-fase0/results/
+# Phase 0 run output
+phase0/results/
 
-# Packages to send to other people (empaquetar.ps1)
+# Packages to send to other people (package.ps1)
 dist/

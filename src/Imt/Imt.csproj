@@ -26,9 +26,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Chinese/Japanese recognizer chosen in Fase 0; detector, classifier and Latin recognizer ship inside RapidOcrNet. -->
-    <None Include="..\..\fase0\models\v5\ch_PP-OCRv5_rec_mobile.onnx" Link="models\v5\ch_PP-OCRv5_rec_mobile.onnx" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\fase0\models\v5\ppocrv5_dict.txt" Link="models\v5\ppocrv5_dict.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Chinese/Japanese recognizer chosen in phase 0; detector, classifier and Latin recognizer ship inside RapidOcrNet. -->
+    <None Include="..\..\phase0\models\v5\ch_PP-OCRv5_rec_mobile.onnx" Link="models\v5\ch_PP-OCRv5_rec_mobile.onnx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\phase0\models\v5\ppocrv5_dict.txt" Link="models\v5\ppocrv5_dict.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

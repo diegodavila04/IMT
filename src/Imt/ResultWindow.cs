@@ -82,7 +82,7 @@ sealed class ResultWindow : Window
         _pixels = new byte[_width * _height * 4];
         new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0).CopyPixels(_pixels, _width * 4, 0);
 
-        Title = "Traducción";
+        Title = "Translation";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -103,12 +103,12 @@ sealed class ResultWindow : Window
         _view.Children.Add(new System.Windows.Shapes.Rectangle { Stroke = new SolidColorBrush(accent), StrokeThickness = 2, IsHitTestVisible = false });
 
         _status.Foreground = _colors.Muted;
-        _source = ToolButton("✨ Detectando…", "Idioma de origen");
-        _target = ToolButton($"{settings.TargetLanguage} ▾", "Idioma de destino");
-        _toggle = ToolButton("Ver original", "Alterna entre el texto original y la traducción");
-        var copy = ToolButton("Copiar", "Copia la traducción");
-        var close = ToolButton("✕", "Cerrar (Esc)");
-        AutomationProperties.SetName(close, "Cerrar");
+        _source = ToolButton("✨ Detecting…", "Source language");
+        _target = ToolButton($"{settings.TargetLanguage} ▾", "Target language");
+        _toggle = ToolButton("Show original", "Switches between the original text and the translation");
+        var copy = ToolButton("Copy", "Copies the translation");
+        var close = ToolButton("✕", "Close (Esc)");
+        AutomationProperties.SetName(close, "Close");
         _source.Click += (_, _) => OpenPicker(_source, withDetect: true, l => { _sourceOverride = l == Languages.Detect ? null : l; _ = Translate(); });
         _target.Click += (_, _) => OpenPicker(_target, withDetect: false, l => { _settings.UseTarget(l); _ = Translate(); });
         _toggle.Click += (_, _) => ToggleOriginal();
@@ -161,7 +161,7 @@ sealed class ResultWindow : Window
 
     async Task Run()
     {
-        SetBusy("Leyendo texto…");
+        SetBusy("Reading text…");
         try
         {
             var engine = await _ocr;
@@ -169,10 +169,10 @@ sealed class ResultWindow : Window
         }
         catch (Exception e) // e.g. OCR model files missing: show it instead of crashing the tray app
         {
-            SetError($"No pude leer el texto: {e.Message}");
+            SetError($"Couldn't read the text: {e.Message}");
             return;
         }
-        if (_lines.Count == 0) { SetError("No encontré texto en el recorte."); return; }
+        if (_lines.Count == 0) { SetError("No text found in the snip."); return; }
         await Translate();
     }
 
@@ -185,10 +185,10 @@ sealed class ResultWindow : Window
         _cts.Cancel();
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
-        SetBusy("Traduciendo…");
+        SetBusy("Translating…");
         try
         {
-            var apiKey = _settings.ApiKey ?? throw new TranslatorException("Falta tu clave de Groq. Ponla en el panel (icono de la bandeja).");
+            var apiKey = _settings.ApiKey ?? throw new TranslatorException("Your Groq key is missing. Add it in the panel (tray icon).");
             var result = await _translator.TranslateAsync([.. _lines.Select(l => l.Text)], _settings.TargetLanguage, _sourceOverride, apiKey, _settings.Model, ct);
             _cache[key] = result;
             if (!ct.IsCancellationRequested) Display(result);
@@ -202,11 +202,11 @@ sealed class ResultWindow : Window
         _shown = t;
         StopBusy();
         _status.Text = "";
-        _source.Content = $"✨ {_sourceOverride ?? (t.SourceLanguage.Length > 0 ? t.SourceLanguage : "Detectado")} ▾";
+        _source.Content = $"✨ {_sourceOverride ?? (t.SourceLanguage.Length > 0 ? t.SourceLanguage : "Detected")} ▾";
         _overlay.Children.Clear();
         foreach (var group in t.Groups) _overlay.Children.Add(Paint(group));
         _overlay.Visibility = Visibility.Visible;
-        _toggle.Content = "Ver original";
+        _toggle.Content = "Show original";
     }
 
     // One block over the original lines: their background color, the translation in the largest font that fits.
@@ -303,7 +303,7 @@ sealed class ResultWindow : Window
         if (_shown is null) return;
         var showOriginal = _overlay.Visibility == Visibility.Visible;
         _overlay.Visibility = showOriginal ? Visibility.Hidden : Visibility.Visible;
-        _toggle.Content = showOriginal ? "Ver traducción" : "Ver original";
+        _toggle.Content = showOriginal ? "Show translation" : "Show original";
     }
 
     void Copy()
@@ -313,9 +313,9 @@ sealed class ResultWindow : Window
         {
             Clipboard.SetText(string.Join(Environment.NewLine, _shown.Groups.Select(g => g.Text)));
             _status.Foreground = _colors.Muted;
-            _status.Text = "Copiado ✓";
+            _status.Text = "Copied ✓";
         }
-        catch (System.Runtime.InteropServices.COMException) { SetError("No pude copiar: el portapapeles está ocupado. Intenta de nuevo."); }
+        catch (System.Runtime.InteropServices.COMException) { SetError("Couldn't copy: the clipboard is busy. Try again."); }
     }
 
     void OpenPicker(Button anchor, bool withDetect, Action<string> picked)
