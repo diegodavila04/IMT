@@ -1,0 +1,114 @@
+INSTANT MULTILINGUAL TRANSLATOR (IMT)
+Traductor de pantalla: seleccionas una parte de la pantalla y la traducción
+aparece encima del texto original. Lee chino (simplificado y tradicional),
+japonés, inglés y español, y traduce a más de 80 idiomas.
+
+
+==============================================================================
+LO QUE NECESITAS
+==============================================================================
+- Windows 10 u 11 de 64 bits.
+- Internet: la traducción la hace Groq, un servicio de IA en la nube.
+- Tu propia clave de API de Groq. Es gratis (ver el paso 3).
+- Nada más: .NET ya viene incluido en este paquete.
+
+
+==============================================================================
+INSTALACIÓN (unos 5 minutos)
+==============================================================================
+1. DESCOMPRIME el .zip completo en una carpeta fija, por ejemplo:
+       Documentos\Instant Multilingual Translator
+   No abras la app desde dentro del .zip sin descomprimirlo: no funcionará.
+
+2. ABRE "IMT.exe".
+   La primera vez Windows puede mostrar "Windows protegió tu PC", porque la app
+   no tiene firma digital. Pulsa "Más información" y luego "Ejecutar de todas
+   formas".
+
+3. CONSIGUE TU CLAVE DE GROQ (gratis):
+   a) Entra a https://console.groq.com y crea una cuenta (con Google, GitHub
+      o correo). Si Groq rechaza el registro, prueba con un correo de Gmail y
+      desactiva cualquier VPN.
+   b) Abre https://console.groq.com/keys y pulsa "Create API Key". Ponle el
+      nombre que quieras.
+   c) Copia la clave (empieza con "gsk_"). Guárdala: Groq solo la muestra una
+      vez.
+
+4. PEGA LA CLAVE EN LA APP:
+   En el panel de la app, pestaña "Groq (IA)", pega la clave en "Clave de API"
+   y pulsa "Guardar". Arriba debe decir "● Activo".
+   La clave se guarda cifrada en tu usuario de Windows. No la compartas: quien
+   la tenga puede gastar tu límite de traducciones.
+
+5. (Opcional) CREA UN ACCESO DIRECTO:
+   Clic derecho en IMT.exe > "Mostrar más opciones" > "Enviar a" >
+   "Escritorio (crear acceso directo)".
+
+
+==============================================================================
+CÓMO SE USA
+==============================================================================
+- Presiona Win+Shift+Q (tecla Windows + Mayús + Q).
+- La pantalla se oscurece: arrastra un rectángulo sobre el texto a traducir.
+- En 1 o 2 segundos aparece la traducción encima del texto. En la barra:
+      ✨ Idioma detectado ▾   cámbialo si se equivocó al detectarlo
+      Idioma destino ▾        a qué idioma traducir (tiene buscador)
+      Ver original            alterna entre el original y la traducción
+      Copiar                  copia la traducción
+      ✕, Esc o clic afuera    cierra la traducción
+- La app vive en la bandeja del sistema: el icono azul "文" junto al reloj
+  (si no lo ves, está dentro de la flecha "^"). Con clic derecho en el icono
+  puedes abrir el panel, traducir o salir.
+- Si cierras la ventana del panel, la app sigue funcionando. Para apagarla del
+  todo: panel > "Cerrar la aplicación". Para abrirla otra vez: IMT.exe o su
+  acceso directo.
+
+
+==============================================================================
+EL PANEL
+==============================================================================
+- General: idioma destino y atajo de teclado (si Win+Shift+Q no te funciona,
+  cámbialo aquí).
+- Apariencia: tema de la barra, color del marco, fuente y tamaño del texto
+  traducido, y cuánto se oscurece la pantalla al recortar.
+- Groq (IA): tu clave y el modelo. El recomendado es qwen/qwen3.8-27b; si
+  Groq lo retira algún día, escribe aquí el nombre de otro modelo.
+- Pausar: apaga el atajo y libera memoria hasta que pulses "Reanudar".
+
+
+==============================================================================
+LÍMITES Y PROBLEMAS COMUNES
+==============================================================================
+- El plan gratis de Groq permite unas 1,000 traducciones al día y tiene un
+  límite por minuto (puede cambiar). Si lo pasas, la app te avisa: espera un
+  momento y vuelve a intentar.
+- "Falta tu clave de Groq": pega tu clave en el panel (paso 4).
+- "Tu clave de Groq no es válida": revisa que la copiaste completa o crea otra.
+- "Sin conexión con Groq": revisa tu internet.
+- Atajo ocupado: otra app usa Win+Shift+Q. Elige otro en el panel (General).
+- "No encontré texto": haz el recorte más grande o sobre texto más nítido.
+- Juegos en pantalla completa: si la traducción no aparece encima del juego,
+  cambia el juego a modo "ventana sin bordes".
+- Los videos protegidos (Netflix y similares) se capturan en negro: no se
+  pueden traducir.
+- Si algo falla, la app muestra un aviso: haz clic en él para ver el detalle.
+  También queda guardado en %AppData%\IMT\errores.log.
+
+
+==============================================================================
+PRIVACIDAD
+==============================================================================
+- La imagen del recorte nunca sale de tu PC: el texto se lee en tu PC.
+- Solo el texto leído se envía a Groq para traducirlo. Según sus condiciones,
+  Groq no lo usa para entrenar modelos. Si tu cuenta lo permite, puedes
+  activar "Zero Data Retention" en console.groq.com (sección Data Controls)
+  para que tampoco lo guarde.
+
+
+==============================================================================
+DESINSTALAR
+==============================================================================
+1. Panel > "Cerrar la aplicación".
+2. Borra la carpeta donde descomprimiste la app y su acceso directo.
+3. Para borrar también tus ajustes y tu clave, borra la carpeta %AppData%\IMT
+   (pega esa ruta en la barra de direcciones del Explorador de archivos).

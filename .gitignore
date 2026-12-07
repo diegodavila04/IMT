@@ -13,3 +13,6 @@ fase0/models/
 
 # Fase 0 run output
 fase0/results/
+
+# Packages to send to other people (empaquetar.ps1)
+dist/
