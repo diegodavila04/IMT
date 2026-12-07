@@ -11,8 +11,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>IMT</AssemblyName>
-    <Product>Traductor de pantalla</Product>
-    <AssemblyTitle>Traductor de pantalla</AssemblyTitle>
+    <Product>Instant Multilingual Translator</Product>
+    <AssemblyTitle>Instant Multilingual Translator</AssemblyTitle>
     <RootNamespace>Imt</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Used by the shortcut, the taskbar, every window and the tray icon. -->

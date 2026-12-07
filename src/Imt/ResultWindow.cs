@@ -61,6 +61,7 @@ sealed class ResultWindow : Window
     Translation? _shown;
     string? _sourceOverride;
     bool _pickerOpen;
+    bool _closing; // Close() deactivates the window: Deactivated must not call Close() a second time
     CancellationTokenSource _cts = new();
 
     public ResultWindow(Drawing.Bitmap crop, Drawing.Rectangle region, Drawing.Rectangle workArea, Settings settings, Task<OcrEngine> ocr, Translator translator)
@@ -139,7 +140,8 @@ sealed class ResultWindow : Window
         DpiChanged += (_, _) => FitToRegion();
         SizeChanged += (_, _) => Move();
         Loaded += async (_, _) => { Activate(); await Run(); };
-        Deactivated += (_, _) => { if (!_pickerOpen) Close(); };
+        Closing += (_, _) => _closing = true;
+        Deactivated += (_, _) => { if (!_pickerOpen && !_closing) Close(); };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !_pickerOpen) Close(); };
         Closed += (_, _) => _cts.Cancel();
     }
@@ -322,7 +324,7 @@ sealed class ResultWindow : Window
         LanguagePicker.Show(anchor, _settings.Recent, withDetect, picked, closed: () =>
         {
             _pickerOpen = false;
-            if (!IsActive) Close(); // the user clicked outside the app while the list was open
+            if (!IsActive && !_closing) Close(); // the user clicked outside the app while the list was open
         });
     }
 

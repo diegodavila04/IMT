@@ -18,6 +18,8 @@ static class Program
     static List<SnipWindow>? _snips;
     static ResultWindow? _result;
     static MainWindow? _panel;
+    static string _lastError = "";
+    static readonly string ErrorLog = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IMT", "errores.log");
 
     /// Paused: the shortcut is off and the OCR models are out of memory until resumed from the panel.
     public static bool Paused => _ocr is null;
@@ -39,8 +41,15 @@ static class Program
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.DispatcherUnhandledException += (_, e) =>
         {
-            // A tray app that dies silently loses the shortcut; report and keep running.
-            _tray?.ShowBalloonTip(5000, "Algo falló", e.Exception.Message, WinForms.ToolTipIcon.Error);
+            // A tray app that dies silently loses the shortcut: log it, report it and keep running.
+            _lastError = e.Exception.ToString();
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(ErrorLog)!);
+                File.AppendAllText(ErrorLog, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {_lastError}{Environment.NewLine}{Environment.NewLine}");
+            }
+            catch (Exception log) when (log is IOException or UnauthorizedAccessException) { } // logging must never fail a second time
+            _tray?.ShowBalloonTip(5000, "Algo falló (clic para ver el detalle)", e.Exception.Message, WinForms.ToolTipIcon.Error);
             e.Handled = true;
         };
         _settings = Settings.Load();
@@ -77,7 +86,7 @@ static class Program
             _ocr = LoadOcr();
             TryRegisterHotkey(_settings.Hotkey);
         }
-        _tray.Text = paused ? "Traductor de pantalla (en pausa)" : "Traductor de pantalla";
+        _tray.Text = paused ? "Instant Multilingual Translator (en pausa)" : "Instant Multilingual Translator";
     }
 
     static nint OnMessage(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -167,11 +176,18 @@ static class Program
         var tray = new WinForms.NotifyIcon
         {
             Icon = Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), // app.ico, embedded in the .exe
-            Text = "Traductor de pantalla",
+            Text = "Instant Multilingual Translator",
             ContextMenuStrip = menu,
             Visible = true,
         };
         tray.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) _ = StartSnip(fromTray: true); };
+        // The notification cuts long errors: clicking it shows the whole text (also saved in errores.log).
+        tray.BalloonTipClicked += (_, _) =>
+        {
+            if (_lastError.Length == 0) return;
+            MessageBox.Show($"{_lastError}\n\nTambién quedó guardado en:\n{ErrorLog}", "Instant Multilingual Translator: detalle del error", MessageBoxButton.OK, MessageBoxImage.Error);
+            _lastError = "";
+        };
         return tray;
     }
 }

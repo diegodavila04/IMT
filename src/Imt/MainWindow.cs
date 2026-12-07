@@ -24,7 +24,7 @@ sealed class MainWindow : Window
     public MainWindow(Settings settings)
     {
         _settings = settings;
-        Title = "Traductor de pantalla";
+        Title = "Instant Multilingual Translator";
         Width = 560;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.CanMinimize;
@@ -149,7 +149,7 @@ sealed class MainWindow : Window
         DockPanel.SetDock(actions, Dock.Right);
         var header = new DockPanel { Margin = new Thickness(16, 14, 16, 12) };
         header.Children.Add(actions);
-        header.Children.Add(new StackPanel { Children = { new TextBlock { Text = "Traductor de pantalla", FontSize = 18, FontWeight = FontWeights.SemiBold }, _status } });
+        header.Children.Add(new StackPanel { Children = { new TextBlock { Text = "Instant Multilingual Translator", FontSize = 18, FontWeight = FontWeights.SemiBold }, _status } });
         Content = new StackPanel
         {
             Children =
