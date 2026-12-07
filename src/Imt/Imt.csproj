@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWPF>true</UseWPF>
+    <!-- WinForms only for the tray icon and the monitor list. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Off because WPF and WinForms both define Point, Color, Image...; BCL usings live in GlobalUsings.cs. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>IMT</AssemblyName>
+    <Product>Traductor de pantalla</Product>
+    <AssemblyTitle>Traductor de pantalla</AssemblyTitle>
+    <RootNamespace>Imt</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Used by the shortcut, the taskbar, every window and the tray icon. -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- DPI awareness must come from app.manifest: the app runs WPF's message loop, not WinForms' Application.Run. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RapidOcrNet" Version="4.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Chinese/Japanese recognizer chosen in Fase 0; detector, classifier and Latin recognizer ship inside RapidOcrNet. -->
+    <None Include="..\..\fase0\models\v5\ch_PP-OCRv5_rec_mobile.onnx" Link="models\v5\ch_PP-OCRv5_rec_mobile.onnx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\fase0\models\v5\ppocrv5_dict.txt" Link="models\v5\ppocrv5_dict.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

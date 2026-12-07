@@ -1,0 +1,22 @@
+[
+  { "id": "01_zh_hans_web", "font": "Microsoft YaHei", "size": 16, "style": "light",
+    "lines": ["设置已保存。请重新启动应用程序以应用更改。", "今日推荐：新用户首单立减20元，活动截止到本周日。", "点击这里查看更多详情"] },
+  { "id": "02_zh_hans_chat_dark", "font": "Microsoft YaHei", "size": 15, "style": "chat_dark",
+    "lines": ["你今天晚上有空吗？", "我们一起去吃火锅吧，我请客！", "哈哈好啊，七点见"] },
+  { "id": "03_zh_hant_game", "font": "Microsoft JhengHei", "size": 22, "bold": true, "style": "game",
+    "lines": ["這個遊戲的劇情真的太感人了", "【任務完成】獲得經驗值 ×350", "是否要繼續冒險？"] },
+  { "id": "04_yue_chat", "font": "Microsoft JhengHei", "size": 15, "style": "chat_light",
+    "lines": ["你食咗飯未呀？", "我哋一陣去飲茶啦，唔好遲到！"] },
+  { "id": "05_ja_ui", "font": "Yu Gothic UI", "size": 16, "style": "light",
+    "lines": ["設定を保存しました。再起動してください。", "ログインに失敗しました。パスワードを確認してください。", "キャンセル"] },
+  { "id": "06_ja_vertical_manga", "font": "Yu Gothic", "size": 26, "bold": true, "style": "manga_vertical",
+    "lines": ["やばい、もう時間がない！", "早く逃げろ！"] },
+  { "id": "07_en_game", "font": "Segoe UI", "size": 18, "bold": true, "style": "game",
+    "lines": ["Quest complete! You earned 350 XP.", "No cap, that boss fight was lowkey insane"] },
+  { "id": "08_es_chat", "font": "Segoe UI", "size": 15, "style": "chat_light",
+    "lines": ["¿Ya llegaste? Te estoy esperando afuera del cine.", "Mañana lo vemos en la tarde, ¿te parece?", "¡Qué niño tan pequeño! Ya cumplió años."] },
+  { "id": "09_small_mixed", "font": "Microsoft YaHei", "size": 11, "style": "light",
+    "lines": ["下载完成 (v2.1.4) — 点击安装", "ダウンロードが完了しました", "Download complete. Click to install."] },
+  { "id": "10_ja_mixed_dark", "font": "MS Gothic", "size": 15, "style": "dark",
+    "lines": ["Steamで「ダウンロード」をクリックしてください", "HP 1200/1500　MP 80/100"] }
+]

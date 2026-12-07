@@ -1,0 +1,82 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows.Media;
+using Imt.Core;
+
+namespace Imt;
+
+/// Saved in %AppData%\IMT\settings.json.
+sealed class Settings
+{
+    public string Hotkey { get; set; } = "Win+Shift+Q";
+    public string TargetLanguage { get; set; } = "Español";
+    public List<string> Recent { get; set; } = ["Español", "Inglés", "Japonés"];
+    public string Model { get; set; } = Translator.DefaultModel;
+    public string? ApiKeyProtected { get; set; }
+
+    // Appearance (panel > Apariencia)
+    public bool LightBar { get; set; }
+    public string Accent { get; set; } = "#8AB4F8";
+    public string TextFont { get; set; } = "Segoe UI";
+    public double TextScale { get; set; } = 1.0;  // size of the translated text, 0.7 - 1.5
+    public double DimOpacity { get; set; } = 0.6; // how dark the snip screen gets, 0 - 0.85
+
+    static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IMT");
+    static readonly string FilePath = Path.Combine(Dir, "settings.json");
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static Settings Load()
+    {
+        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+    }
+
+    public bool Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Dir);
+            var temp = FilePath + ".tmp"; // write, then rename: a crash never leaves a half-written file
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
+            File.Move(temp, FilePath, overwrite: true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// Encrypted with DPAPI: only this Windows user on this PC can read it. GROQ_API_KEY is a fallback for development.
+    [JsonIgnore]
+    public string? ApiKey
+    {
+        get
+        {
+            if (ApiKeyProtected is null) return Environment.GetEnvironmentVariable("GROQ_API_KEY");
+            try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(ApiKeyProtected), null, DataProtectionScope.CurrentUser)); }
+            catch (Exception e) when (e is CryptographicException or FormatException) { return null; }
+        }
+        set => ApiKeyProtected = string.IsNullOrWhiteSpace(value) ? null
+            : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value.Trim()), null, DataProtectionScope.CurrentUser));
+    }
+
+    /// The file can be edited by hand: anything that is not a color falls back to the default blue.
+    [JsonIgnore]
+    public Color AccentColor
+    {
+        get
+        {
+            try { return (Color)ColorConverter.ConvertFromString(Accent ?? ""); }
+            catch (Exception e) when (e is FormatException or NotSupportedException) { return Color.FromRgb(0x8A, 0xB4, 0xF8); }
+        }
+    }
+
+    public void UseTarget(string language)
+    {
+        TargetLanguage = language;
+        Recent.Remove(language);
+        Recent.Insert(0, language);
+        if (Recent.Count > 5) Recent.RemoveRange(5, Recent.Count - 5);
+        Save();
+    }
+}

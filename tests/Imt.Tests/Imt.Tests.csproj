@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Tests the app's UI-free logic directly; plain checks, no test framework to download. -->
+    <Compile Include="..\..\src\Imt\Core\*.cs" LinkBase="Core" />
+    <PackageReference Include="RapidOcrNet" Version="4.2.0" />
+    <None Include="..\..\fase0\models\v5\ch_PP-OCRv5_rec_mobile.onnx" Link="models\v5\ch_PP-OCRv5_rec_mobile.onnx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\fase0\models\v5\ppocrv5_dict.txt" Link="models\v5\ppocrv5_dict.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

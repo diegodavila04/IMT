@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+.vs/
+*.user
+
+# Secrets: the Groq key must never be committed
+.env
+.env.txt
+
+# OCR models (~45 MB): recreate with fase0/download-models.ps1
+fase0/models/
+
+# Fase 0 run output
+fase0/results/

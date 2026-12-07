@@ -1,0 +1,177 @@
+using System.Windows;
+using System.Windows.Interop;
+using Imt.Core;
+using Drawing = System.Drawing;
+using WinForms = System.Windows.Forms;
+
+namespace Imt;
+
+/// Tray app: a global shortcut opens the snip screen, the snip opens the translation window; the panel holds the settings.
+static class Program
+{
+    const int HotkeyId = 1;
+    static readonly Translator Translator = new(new HttpClient { Timeout = TimeSpan.FromSeconds(20) });
+    static Settings _settings = null!;
+    static Task<OcrEngine>? _ocr; // null while paused
+    static HwndSource _hotkeyWindow = null!;
+    static WinForms.NotifyIcon _tray = null!;
+    static List<SnipWindow>? _snips;
+    static ResultWindow? _result;
+    static MainWindow? _panel;
+
+    /// Paused: the shortcut is off and the OCR models are out of memory until resumed from the panel.
+    public static bool Paused => _ocr is null;
+    public static bool HotkeyActive { get; private set; }
+
+    [STAThread]
+    static void Main()
+    {
+        using var single = new Mutex(true, @"Local\IMT.TraductorDePantalla", out var first);
+        using var showPanel = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\IMT.TraductorDePantalla.Mostrar");
+        if (!first)
+        {
+            // Already running (e.g. the shortcut was opened again): ask that copy to show its panel.
+            Native.AllowSetForegroundWindow(Native.ASFW_ANY);
+            showPanel.Set();
+            return;
+        }
+
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.DispatcherUnhandledException += (_, e) =>
+        {
+            // A tray app that dies silently loses the shortcut; report and keep running.
+            _tray?.ShowBalloonTip(5000, "Algo falló", e.Exception.Message, WinForms.ToolTipIcon.Error);
+            e.Handled = true;
+        };
+        _settings = Settings.Load();
+        _ocr = LoadOcr();
+        _hotkeyWindow = new HwndSource(new HwndSourceParameters("IMT atajo") { ParentWindow = Native.HWND_MESSAGE });
+        _hotkeyWindow.AddHook(OnMessage);
+        _tray = CreateTray(app);
+        if (!TryRegisterHotkey(_settings.Hotkey))
+            _tray.ShowBalloonTip(6000, "Atajo ocupado", $"{_settings.Hotkey} ya lo usa otra aplicación. Elige otro en el panel.", WinForms.ToolTipIcon.Warning);
+
+        ThreadPool.RegisterWaitForSingleObject(showPanel, (_, _) => app.Dispatcher.BeginInvoke(OpenPanel), null, Timeout.Infinite, executeOnlyOnce: false);
+        app.Dispatcher.BeginInvoke(OpenPanel); // opened from the shortcut: show the panel so it is clear the app started
+        app.Run();
+        _tray.Dispose();
+    }
+
+    static Task<OcrEngine> LoadOcr() =>
+        Task.Run(() => new OcrEngine(Path.Combine(AppContext.BaseDirectory, "models"))); // load now so the first snip is fast
+
+    public static void SetPaused(bool paused)
+    {
+        if (paused == Paused) return;
+        if (paused)
+        {
+            _result?.Close();
+            Native.UnregisterHotKey(_hotkeyWindow.Handle, HotkeyId);
+            HotkeyActive = false;
+            var loaded = _ocr!;
+            _ocr = null;
+            _ = loaded.ContinueWith(t => t.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion); // frees ~200 MB
+        }
+        else
+        {
+            _ocr = LoadOcr();
+            TryRegisterHotkey(_settings.Hotkey);
+        }
+        _tray.Text = paused ? "Traductor de pantalla (en pausa)" : "Traductor de pantalla";
+    }
+
+    static nint OnMessage(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        if (msg == Native.WM_HOTKEY && wParam == HotkeyId)
+        {
+            handled = true;
+            _ = StartSnip(fromTray: false);
+        }
+        return 0;
+    }
+
+    /// Registers `text` as the global shortcut; on failure the previous one stays active.
+    /// While paused it only checks that the shortcut is free: resuming registers it.
+    public static bool TryRegisterHotkey(string text)
+    {
+        if (Hotkeys.Parse(text) is not { } wanted) return false;
+        var hwnd = _hotkeyWindow.Handle;
+        Native.UnregisterHotKey(hwnd, HotkeyId);
+        if (Native.RegisterHotKey(hwnd, HotkeyId, wanted.Mods | Hotkeys.NoRepeat, wanted.Key))
+        {
+            if (Paused) Native.UnregisterHotKey(hwnd, HotkeyId);
+            HotkeyActive = !Paused;
+            return true;
+        }
+        HotkeyActive = !Paused && Hotkeys.Parse(_settings.Hotkey) is { } old && Native.RegisterHotKey(hwnd, HotkeyId, old.Mods | Hotkeys.NoRepeat, old.Key);
+        return false;
+    }
+
+    public static async Task StartSnip(bool fromTray)
+    {
+        if (Paused) { OpenPanel(); return; } // the panel is where it can be resumed
+        if (_snips is not null) return; // already snipping
+        _result?.Close();
+        await Task.Delay(fromTray ? 250 : 60); // let the menu, the panel or the previous result vanish before the screenshot
+        _snips = [.. ScreenCapture.CaptureAll().Select(shot => new SnipWindow(shot, _settings, OnSnipped))];
+        foreach (var window in _snips) window.Show();
+    }
+
+    static void OnSnipped(SnipWindow source, Drawing.Rectangle? selection)
+    {
+        if (_snips is not { } windows) return;
+        _snips = null;
+        Drawing.Bitmap? crop = null;
+        if (selection is { } sel)
+        {
+            var b = source.Shot.Bounds;
+            crop = source.Shot.Image.Clone(new Drawing.Rectangle(sel.X - b.X, sel.Y - b.Y, sel.Width, sel.Height), source.Shot.Image.PixelFormat);
+        }
+        foreach (var window in windows)
+        {
+            window.Close();
+            window.Shot.Dispose();
+        }
+        if (crop is null || selection is not { } region || _ocr is not { } ocr) { crop?.Dispose(); return; }
+
+        using (crop)
+        {
+            var result = new ResultWindow(crop, region, WinForms.Screen.FromRectangle(region).WorkingArea, _settings, ocr, Translator);
+            result.Closed += (_, _) => { if (_result == result) _result = null; };
+            _result = result;
+            result.Show();
+        }
+    }
+
+    public static void OpenPanel()
+    {
+        if (_panel is { } open)
+        {
+            open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        _panel = new MainWindow(_settings);
+        _panel.Closed += (_, _) => _panel = null;
+        _panel.Show();
+        _panel.Activate();
+    }
+
+    static WinForms.NotifyIcon CreateTray(Application app)
+    {
+        var menu = new WinForms.ContextMenuStrip();
+        menu.Items.Add("Abrir el panel", null, (_, _) => OpenPanel());
+        menu.Items.Add("Traducir una parte de la pantalla", null, (_, _) => _ = StartSnip(fromTray: true));
+        menu.Items.Add(new WinForms.ToolStripSeparator());
+        menu.Items.Add("Salir", null, (_, _) => app.Shutdown());
+        var tray = new WinForms.NotifyIcon
+        {
+            Icon = Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), // app.ico, embedded in the .exe
+            Text = "Traductor de pantalla",
+            ContextMenuStrip = menu,
+            Visible = true,
+        };
+        tray.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) _ = StartSnip(fromTray: true); };
+        return tray;
+    }
+}
