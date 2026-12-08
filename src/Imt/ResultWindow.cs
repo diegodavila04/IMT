@@ -188,7 +188,9 @@ sealed class ResultWindow : Window
         SetBusy("Translating…");
         try
         {
-            var apiKey = _settings.ApiKey ?? throw new TranslatorException("Your Groq key is missing. Add it in the panel (tray icon).");
+            var apiKey = _settings.ApiKey ?? throw new TranslatorException(_settings.ApiKeyProtected is null
+                ? "Your Groq key is missing. Add it in the panel (tray icon)."
+                : "Windows couldn't unlock your saved Groq key. Try again in a moment.");
             var result = await _translator.TranslateAsync([.. _lines.Select(l => l.Text)], _settings.TargetLanguage, _sourceOverride, apiKey, _settings.Model, ct);
             _cache[key] = result;
             if (!ct.IsCancellationRequested) Display(result);

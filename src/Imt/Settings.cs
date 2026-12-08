@@ -16,7 +16,7 @@ sealed class Settings
     public string Model { get; set; } = Translator.DefaultModel;
     public string? ApiKeyProtected { get; set; }
 
-    // Appearance (panel > Apariencia)
+    // Appearance (panel > Appearance)
     public bool LightBar { get; set; }
     public string Accent { get; set; } = "#8AB4F8";
     public string TextFont { get; set; } = "Segoe UI";
@@ -29,14 +29,24 @@ sealed class Settings
 
     public static Settings Load()
     {
-        try
+        // The file can be briefly unreadable (e.g. right after signing in): retry before falling back to defaults.
+        for (var attempt = 1; ; attempt++)
         {
-            var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new();
-            settings.TargetLanguage = Languages.Migrate(settings.TargetLanguage); // earlier versions saved Spanish names
-            settings.Recent = [.. settings.Recent.Select(Languages.Migrate).Distinct()];
-            return settings;
+            try
+            {
+                if (!File.Exists(FilePath)) return new(); // first run
+                var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new();
+                settings.TargetLanguage = Languages.Migrate(settings.TargetLanguage); // earlier versions saved Spanish names
+                settings.Recent = [.. settings.Recent.Select(Languages.Migrate).Distinct()];
+                return settings;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Program.Log($"Couldn't read {FilePath} (attempt {attempt}): {e.Message}");
+                if (e is JsonException || attempt == 10) return new();
+                Thread.Sleep(300);
+            }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }
     }
 
     public bool Save()
@@ -44,12 +54,19 @@ sealed class Settings
         try
         {
             Directory.CreateDirectory(Dir);
+            ApiKeyProtected ??= SavedKey(); // never drop a saved key, e.g. when the file couldn't be read at startup
             var temp = FilePath + ".tmp"; // write, then rename: a crash never leaves a half-written file
             File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
             File.Move(temp, FilePath, overwrite: true);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    static string? SavedKey()
+    {
+        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath))?.ApiKeyProtected; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
     /// Encrypted with DPAPI: only this Windows user on this PC can read it. GROQ_API_KEY is a fallback for development.
@@ -60,7 +77,11 @@ sealed class Settings
         {
             if (ApiKeyProtected is null) return Environment.GetEnvironmentVariable("GROQ_API_KEY");
             try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(ApiKeyProtected), null, DataProtectionScope.CurrentUser)); }
-            catch (Exception e) when (e is CryptographicException or FormatException) { return null; }
+            catch (Exception e) when (e is CryptographicException or FormatException)
+            {
+                Program.Log($"Windows couldn't decrypt the saved Groq key: {e.Message}");
+                return null;
+            }
         }
         set => ApiKeyProtected = string.IsNullOrWhiteSpace(value) ? null
             : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value.Trim()), null, DataProtectionScope.CurrentUser));

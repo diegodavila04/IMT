@@ -26,7 +26,7 @@ static class Program
     public static bool HotkeyActive { get; private set; }
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         using var single = new Mutex(true, @"Local\IMT.InstantMultilingualTranslator", out var first);
         using var showPanel = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\IMT.InstantMultilingualTranslator.ShowPanel");
@@ -43,12 +43,7 @@ static class Program
         {
             // A tray app that dies silently loses the shortcut: log it, report it and keep running.
             _lastError = e.Exception.ToString();
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(ErrorLog)!);
-                File.AppendAllText(ErrorLog, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {_lastError}{Environment.NewLine}{Environment.NewLine}");
-            }
-            catch (Exception log) when (log is IOException or UnauthorizedAccessException) { } // logging must never fail a second time
+            Log(_lastError);
             _tray?.ShowBalloonTip(5000, "Something went wrong (click for details)", e.Exception.Message, WinForms.ToolTipIcon.Error);
             e.Handled = true;
         };
@@ -57,13 +52,27 @@ static class Program
         _hotkeyWindow = new HwndSource(new HwndSourceParameters("IMT hotkey") { ParentWindow = Native.HWND_MESSAGE });
         _hotkeyWindow.AddHook(OnMessage);
         _tray = CreateTray(app);
-        if (!TryRegisterHotkey(_settings.Hotkey))
+        var hotkeyOk = TryRegisterHotkey(_settings.Hotkey);
+        if (!hotkeyOk)
             _tray.ShowBalloonTip(6000, "Shortcut in use", $"Another app already uses {_settings.Hotkey}. Choose another one in the panel.", WinForms.ToolTipIcon.Warning);
 
         ThreadPool.RegisterWaitForSingleObject(showPanel, (_, _) => app.Dispatcher.BeginInvoke(OpenPanel), null, Timeout.Infinite, executeOnlyOnce: false);
-        app.Dispatcher.BeginInvoke(OpenPanel); // opened from the shortcut: show the panel so it is clear the app started
+        if (_settings.ApiKey is null) app.Dispatcher.BeginInvoke(OpenPanel); // nothing works without the key: ask for it
+        else if (hotkeyOk && !args.Contains(AutoStart.TrayArg)) // opened by hand: make it clear the app started; at sign-in stay quiet
+            _tray.ShowBalloonTip(5000, "Instant Multilingual Translator is running", $"Press {_settings.Hotkey} to translate part of the screen. Right-click the 文 icon next to the clock to open the panel.", WinForms.ToolTipIcon.Info);
         app.Run();
         _tray.Dispose();
+    }
+
+    /// Appends to errors.log, so problems the user only sees for a moment can be diagnosed later.
+    public static void Log(string text)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ErrorLog)!);
+            File.AppendAllText(ErrorLog, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {text}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // logging must never fail a second time
     }
 
     static Task<OcrEngine> LoadOcr() =>

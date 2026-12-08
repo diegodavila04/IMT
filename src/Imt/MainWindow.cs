@@ -33,6 +33,7 @@ sealed class MainWindow : Window
         // General
         var target = new ComboBox { ItemsSource = Languages.All, SelectedItem = settings.TargetLanguage };
         var hotkey = new TextBox { Text = settings.Hotkey };
+        var startup = new CheckBox { Content = "_Start with Windows", IsChecked = AutoStart.IsOn, Margin = new Thickness(0, 14, 0, 0) };
 
         // Appearance
         var theme = new ComboBox { ItemsSource = new[] { "Dark", "Light" }, SelectedIndex = settings.LightBar ? 1 : 0 };
@@ -91,9 +92,10 @@ sealed class MainWindow : Window
         // Groq
         var key = new PasswordBox();
         var model = new TextBox { Text = settings.Model };
-        var keyHint = settings.ApiKeyProtected is null
-            ? "Get one for free at console.groq.com/keys and paste it here. It is stored encrypted on your PC."
-            : "A key is already saved (encrypted). Type another one only to replace it.";
+        var keyHint = Hint("");
+        void ShowKeyState() => keyHint.Text = settings.ApiKeyProtected is not null
+            ? "A key is already saved (encrypted): you don't need to enter it again. Paste a new one only to replace it."
+            : "Get one for free at console.groq.com/keys and paste it here. It is stored encrypted on your PC.";
 
         var tabs = new TabControl
         {
@@ -102,7 +104,8 @@ sealed class MainWindow : Window
             {
                 Tab("General",
                     Caption("_Target language", target), target, Hint("You can also change it from the toolbar of each translation."),
-                    Caption("_Keyboard shortcut", hotkey), hotkey, Hint("Examples: Win+Shift+Q, Ctrl+Alt+T.")),
+                    Caption("_Keyboard shortcut", hotkey), hotkey, Hint("Examples: Win+Shift+Q, Ctrl+Alt+T."),
+                    startup, Hint("Starts quietly in the system tray when you sign in to Windows.")),
                 Tab("Appearance",
                     Caption("_Toolbar theme", theme), theme,
                     Caption("_Frame color", accent), accent,
@@ -111,7 +114,7 @@ sealed class MainWindow : Window
                     Caption("_Darken the screen while snipping", dim), WithValue(dim, dimValue),
                     Caption("Preview", null), frame, bar),
                 Tab("Groq (AI)",
-                    Caption("_API key", key), key, Hint(keyHint),
+                    Caption("_API key", key), key, keyHint,
                     Caption("_Model", model), model, Hint($"Recommended: {Translator.DefaultModel}")),
             },
         };
@@ -137,6 +140,10 @@ sealed class MainWindow : Window
             if (target.SelectedItem is string language && language != settings.TargetLanguage) settings.UseTarget(language);
             if (!settings.Save()) { Fail("Couldn't save the settings in your user folder."); return; }
             key.Clear();
+            ShowKeyState();
+            // Changed only when toggled, so saving from another copy of the app (e.g. a dev build) keeps the entry.
+            if (startup.IsChecked != AutoStart.IsOn && !AutoStart.TrySet(startup.IsChecked == true))
+            { Fail("Settings saved, but Windows didn't let the app change \"Start with Windows\"."); return; }
             message.Foreground = Ok;
             message.Text = "Saved ✓";
             RefreshStatus();
@@ -165,6 +172,7 @@ sealed class MainWindow : Window
         {
             RefreshStatus();
             Preview();
+            ShowKeyState();
             if (settings.ApiKey is null) { tabs.SelectedIndex = 2; key.Focus(); }
         };
         // Tabs differ in height: when the panel grows, keep it above the taskbar.
@@ -180,7 +188,9 @@ sealed class MainWindow : Window
     {
         (_status.Text, _status.Foreground) =
             Program.Paused ? ("⏸ Paused: the shortcut is off and the text reader is out of memory.", Warn)
-            : _settings.ApiKey is null ? ("⚠ Your Groq key is missing: paste it in the Groq (AI) tab and click Save.", Bad)
+            : _settings.ApiKey is null ? (_settings.ApiKeyProtected is null
+                ? "⚠ Your Groq key is missing: paste it in the Groq (AI) tab and click Save."
+                : "⚠ Windows couldn't unlock your saved Groq key. Try again in a moment; if it keeps happening, paste the key again.", Bad)
             : !Program.HotkeyActive ? ($"⚠ Another app uses {_settings.Hotkey}: change the shortcut in General.", Bad)
             : ($"● Active: press {_settings.Hotkey} to translate part of the screen.", Ok);
         _pause.Content = Program.Paused ? "Resume" : "Pause";

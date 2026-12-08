@@ -37,10 +37,16 @@ SETUP (about 5 minutes)
 4. PASTE THE KEY INTO THE APP:
    In the app's panel, "Groq (AI)" tab, paste the key into "API key" and
    click "Save". The top of the panel should say "● Active".
-   The key is stored encrypted in your Windows user. Do not share it: anyone
-   who has it can use up your translation limit.
+   You only do this once: the key is stored encrypted in your Windows user.
+   The field stays empty on purpose, so the key is never shown. Do not share
+   the key: anyone who has it can use up your translation limit.
 
-5. (Optional) CREATE A SHORTCUT:
+5. (Optional) START WITH WINDOWS:
+   In the panel, "General" tab, check "Start with Windows" and click
+   "Save". The app then starts quietly in the system tray every time you
+   sign in. If you move the app's folder later, check it again.
+
+6. (Optional) CREATE A SHORTCUT:
    Right-click IMT.exe > "Show more options" > "Send to" >
    "Desktop (create shortcut)".
 
@@ -60,6 +66,10 @@ HOW TO USE IT
 - The app lives in the system tray: the blue "文" icon next to the clock (if
   you do not see it, it is inside the "^" arrow). Right-click the icon to
   open the panel, translate or exit.
+- When you open IMT.exe, the app starts in the tray and shows a short
+  notification; the panel opens by itself only while the Groq key is
+  missing. To open the panel: right-click the "文" icon > "Open panel", or
+  open IMT.exe again.
 - Closing the panel window does not stop the app. To turn it off completely:
   panel > "Close the app". To open it again: IMT.exe or its shortcut.
 
@@ -67,8 +77,8 @@ HOW TO USE IT
 ==============================================================================
 THE PANEL
 ==============================================================================
-- General: target language and keyboard shortcut (if Win+Shift+Q does not
-  work for you, change it here).
+- General: target language, keyboard shortcut (if Win+Shift+Q does not
+  work for you, change it here) and "Start with Windows".
 - Appearance: toolbar theme, frame color, font and size of the translated
   text, and how much the screen darkens while snipping.
 - Groq (AI): your key and the model. The recommended one is
@@ -84,6 +94,8 @@ LIMITS AND COMMON PROBLEMS
   per-minute limit (this may change). If you go over it, the app tells you:
   wait a moment and try again.
 - "Your Groq key is missing": paste your key in the panel (step 4).
+- "Windows couldn't unlock your saved Groq key": wait a moment and try
+  again. If it keeps happening, paste the key again (step 4).
 - "Your Groq key is not valid": check that you copied all of it, or create a
   new one.
 - "No connection to Groq": check your internet.
@@ -111,7 +123,8 @@ PRIVACY
 ==============================================================================
 UNINSTALL
 ==============================================================================
-1. Panel > "Close the app".
+1. Panel > "General": uncheck "Start with Windows" and click "Save". Then
+   click "Close the app".
 2. Delete the folder where you unzipped the app, and its shortcut.
 3. To also delete your settings and your key, delete the folder
    %AppData%\IMT (paste that path into the File Explorer address bar).
