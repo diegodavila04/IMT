@@ -12,8 +12,16 @@ using SkiaSharp;
 Console.OutputEncoding = Encoding.UTF8;
 SelfCheck();
 
-var phase0 = args.FirstOrDefault(a => !a.StartsWith("--")) ?? @"D:\Projects\IMT\phase0";
+var phase0 = args.FirstOrDefault(a => !a.StartsWith("--")) ?? FindPhase0();
 var translate = args.Contains("--translate");
+
+// phase0 is the folder that holds this project, a few folders above the build output.
+static string FindPhase0()
+{
+    for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        if (Directory.Exists(Path.Combine(dir.FullName, "test-images")) && Directory.Exists(Path.Combine(dir.FullName, "OcrSpike"))) return dir.FullName;
+    throw new DirectoryNotFoundException("phase0 folder not found: pass its path as the first argument.");
+}
 if (args.Contains("--options"))
 {
     foreach (var (label, o) in new[] { ("Default", RapidOcrOptions.Default), ("PPOCRv6", RapidOcrOptions.PPOCRv6), ("PythonCompat", RapidOcrOptions.PythonCompat) })

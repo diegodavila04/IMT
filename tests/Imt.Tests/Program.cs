@@ -68,8 +68,16 @@ string FromWindowsAs(string culture)
 Check(FromWindowsAs("es-MX") == "Spanish" && FromWindowsAs("zh-TW") == "Chinese (Traditional)" && FromWindowsAs("haw-US") == "English", "default target = Windows language, or English");
 
 // OCR on the phase 0 reference images
-var phase0 = args.FirstOrDefault(a => !a.StartsWith("--")) ?? @"D:\Projects\IMT\phase0";
+var phase0 = args.FirstOrDefault(a => !a.StartsWith("--")) ?? FindPhase0();
 using var ocr = new OcrEngine(Path.Combine(AppContext.BaseDirectory, "models"));
+
+// phase0 sits at the repository root, a few folders above the build output.
+static string FindPhase0()
+{
+    for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        if (Directory.Exists(Path.Combine(dir.FullName, "phase0", "test-images"))) return Path.Combine(dir.FullName, "phase0");
+    throw new DirectoryNotFoundException("phase0 folder not found: pass its path as the first argument.");
+}
 List<OcrLine> Read(string id) => ocr.Read(File.ReadAllBytes(Path.Combine(phase0, "test-images", id + ".png")));
 string Text(string id) => string.Concat(Read(id).Select(l => l.Text));
 Read("01_zh_hans_web"); // warm-up
