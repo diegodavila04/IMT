@@ -40,7 +40,7 @@ sealed class ResultWindow : Window
     /// The chosen font for translations, with fallbacks so Chinese, Japanese and Korean targets still render.
     public static FontFamily TranslationFont(string font) => new($"{font}, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic");
 
-    readonly Drawing.Rectangle _region;
+    readonly Drawing.Rectangle _region, _workArea;
     readonly bool _barAbove;
     readonly byte[] _png, _pixels; // _pixels: BGRA, to sample background colors
     readonly int _width, _height;
@@ -67,6 +67,7 @@ sealed class ResultWindow : Window
     public ResultWindow(Drawing.Bitmap crop, Drawing.Rectangle region, Drawing.Rectangle workArea, Settings settings, Task<OcrEngine> ocr, Translator translator)
     {
         _region = region;
+        _workArea = workArea;
         _barAbove = region.Bottom + 80 > workArea.Bottom; // no room for the toolbar below the snip
         _settings = settings;
         _ocr = ocr;
@@ -93,10 +94,12 @@ sealed class ResultWindow : Window
         UseLayoutRounding = true;
 
         // Everything inside _view is in pixels of the snip (a Viewbox here stretched to the window's default width).
-        var picture = new Image { Source = image, Stretch = Stretch.Fill };
+        var picture = new Image { Source = image, Stretch = Stretch.Fill, Height = _height, VerticalAlignment = VerticalAlignment.Top };
         RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.NearestNeighbor);
         _shimmer.Background = new SolidColorBrush(Color.FromArgb(0x60, accent.R, accent.G, accent.B));
-        _view = new Grid { Width = _width, Height = _height, HorizontalAlignment = HorizontalAlignment.Left };
+        // Translations that need more room than the snip make it taller; the extra strip takes the color of its bottom edge.
+        var edge = Layout.Median(Ring(new Drawing.RectangleF(0, _height - 1, _width, 1)));
+        _view = new Grid { Width = _width, Height = _height, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Color.FromRgb(edge.R, edge.G, edge.B)) };
         _view.Children.Add(picture);
         _view.Children.Add(_overlay);
         _view.Children.Add(_shimmer);
@@ -156,11 +159,14 @@ sealed class ResultWindow : Window
     void FitToRegion() => _view.LayoutTransform = new ScaleTransform(1 / Scale, 1 / Scale);
 
     // Keeps the snip exactly where it was taken; the toolbar sits below it (above it near the bottom of the screen).
+    // A snip made taller for the translations moves up if it would run off the screen.
     void Move()
     {
         if (_hwnd == 0) return;
+        var height = ActualHeight * Scale; // the window in screen pixels, like the view
         var y = _region.Y;
-        if (_barAbove && ActualHeight > 0) y -= (int)Math.Round(ActualHeight * Scale) - _height; // window height minus the snip = toolbar
+        if (_barAbove && height > 0) y -= (int)Math.Round(height - _view.Height); // window height minus the view = toolbar
+        if (_view.Height > _height) y = Math.Max(_workArea.Top, Math.Min(y, _workArea.Bottom - (int)Math.Round(height)));
         Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, _region.X, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
     }
 
@@ -212,16 +218,43 @@ sealed class ResultWindow : Window
         _status.Text = "";
         _source.Content = $"✨ {_sourceOverride ?? (t.SourceLanguage.Length > 0 ? t.SourceLanguage : "Detected")} ▾";
         _overlay.Children.Clear();
-        foreach (var group in t.Groups) _overlay.Children.Add(Paint(group));
+        var blocks = t.Groups.Select(Block).ToList();
+        var placed = Layout.Arrange([.. blocks.Select(b => b.Box)], [.. blocks.Select(b => b.MaxSize)], MinFont * _textScale, _width,
+            (i, size, width) => Measure(t.Groups[i].Text, size, width));
+        var colors = blocks.Select(b => new SolidColorBrush(Color.FromRgb(b.Color.R, b.Color.G, b.Color.B))).ToList();
+        // The original lines are covered first, under every translation: a block that had to move leaves none of them showing.
+        for (var i = 0; i < blocks.Count; i++) _overlay.Children.Add(At(new Border { Background = colors[i] }, blocks[i].Lines));
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            _overlay.Children.Add(At(new Border
+            {
+                Background = colors[i],
+                CornerRadius = new CornerRadius(2),
+                Child = new TextBlock
+                {
+                    Text = t.Groups[i].Text,
+                    FontFamily = _font,
+                    FontSize = placed[i].Size,
+                    TextWrapping = TextWrapping.Wrap,
+                    TextAlignment = blocks[i].Vertical ? TextAlignment.Center : TextAlignment.Left,
+                    Foreground = Layout.IsDark(blocks[i].Color) ? Brushes.White : Brushes.Black,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(2, 0, 2, 0),
+                },
+            }, placed[i].Box));
+        }
+        _view.Height = Math.Ceiling(placed.Select(p => (double)p.Box.Bottom).Append(_height).Max()); // blocks pushed past the bottom
         _overlay.Visibility = Visibility.Visible;
         _toggle.Content = "Show original";
     }
 
-    // One block over the original lines: their background color, the translation in the largest font that fits.
-    UIElement Paint(TranslatedGroup group)
+    // A group before the blocks are fitted together: the box of its lines, where its translation may go, the background
+    // color there, and the largest font that still looks like the original.
+    (Drawing.RectangleF Lines, Drawing.RectangleF Box, (byte R, byte G, byte B) Color, double MaxSize, bool Vertical) Block(TranslatedGroup group)
     {
         var members = group.Ids.Select(id => _lines[id - 1]).ToList();
-        var box = Layout.Union(members.Select(l => l.Box)); // OCR boxes already include a margin around the glyphs
+        var lines = Drawing.RectangleF.Intersect(Layout.Union(members.Select(l => l.Box)), new(0, 0, _width, _height)); // OCR boxes already include a margin around the glyphs
+        var box = lines;
         var vertical = members.All(l => l.IsVertical);
         if (vertical)
         {
@@ -229,44 +262,29 @@ sealed class ResultWindow : Window
             var wide = Math.Min(Math.Max(box.Width, box.Height * 0.55f), _width);
             box = new Drawing.RectangleF(Math.Clamp(box.X + box.Width / 2 - wide / 2, 0, _width - wide), box.Y, wide, box.Height);
         }
-        box.Intersect(new Drawing.RectangleF(0, 0, _width, _height));
         var inside = box;
         inside.Inflate(-2, -2); // sample just inside the box: the bubble or panel behind the text, not its surroundings
-        var background = Layout.Median(Ring(inside.Width > 2 && inside.Height > 2 ? inside : box));
         var lineSize = members.Min(l => l.IsVertical ? l.Box.Width : l.Box.Height);
-        var textWidth = Math.Max(box.Width - 4, 1);
-        var min = MinFont * _textScale;
-        var (size, height) = Layout.FitFont(s => TextHeight(group.Text, s, textWidth), box.Height, min, Math.Max(min, lineSize * 0.7 * _textScale));
-        var block = new Border
-        {
-            Background = new SolidColorBrush(Color.FromRgb(background.R, background.G, background.B)),
-            Width = box.Width,
-            Height = Math.Max(box.Height, height), // grows down when even the smallest font does not fit
-            CornerRadius = new CornerRadius(2),
-            Child = new TextBlock
-            {
-                Text = group.Text,
-                FontFamily = _font,
-                FontSize = size,
-                TextWrapping = TextWrapping.Wrap,
-                TextAlignment = vertical ? TextAlignment.Center : TextAlignment.Left,
-                Foreground = Layout.IsDark(background) ? Brushes.White : Brushes.Black,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(2, 0, 2, 0),
-            },
-        };
+        return (lines, box, Layout.Median(Ring(inside.Width > 2 && inside.Height > 2 ? inside : box)), Math.Max(MinFont, lineSize * 0.7) * _textScale, vertical);
+    }
+
+    static Border At(Border block, Drawing.RectangleF box)
+    {
+        block.Width = box.Width;
+        block.Height = box.Height;
         Canvas.SetLeft(block, box.X);
         Canvas.SetTop(block, box.Y);
         return block;
     }
 
-    // Measured with a TextBlock like the one drawn, so line breaks (even inside long words) match. 2 px of slack:
-    // the largest size that fits exactly can still wrap once layout rounding shaves a pixel off the real block.
-    double TextHeight(string text, double size, double width)
+    // Measured with a TextBlock like the one drawn, so line breaks (even inside long words) match. The block's text has 2 px
+    // of margin on each side, plus 2 px of slack: the largest size that fits exactly can still wrap once layout rounding
+    // shaves a pixel off the real block.
+    Drawing.SizeF Measure(string text, double size, double width)
     {
         var probe = new TextBlock { Text = text, FontFamily = _font, FontSize = size, TextWrapping = TextWrapping.Wrap };
-        probe.Measure(new Size(Math.Max(width - 2, 1), double.PositiveInfinity));
-        return probe.DesiredSize.Height;
+        probe.Measure(new Size(Math.Max(width - 6, 1), double.PositiveInfinity));
+        return new((float)probe.DesiredSize.Width + 6, (float)probe.DesiredSize.Height);
     }
 
     // Pixels just around a text box, used to guess its background color.

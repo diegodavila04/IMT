@@ -48,6 +48,29 @@ var fit = Layout.FitFont(s => FakeHeight(30, s), 40, 10, 30);
 Check(fit.Size > 10 && fit.Height <= 40, $"the font shrinks to fit the box (size {fit.Size:F1})");
 var tooLong = Layout.FitFont(s => FakeHeight(500, s), 40, 10, 30);
 Check(tooLong.Size == 10 && tooLong.Height > 40, "if not even the minimum font fits, the block grows");
+// Placing the blocks together (fake measurer: characters 0.5 x size wide, lines 1.2 x size tall)
+static SizeF FakeText(int chars, double size, double width)
+{
+    var perLine = Math.Max(1, Math.Floor(width / (size * 0.5)));
+    return new SizeF((float)(Math.Min(chars, perLine) * size * 0.5), (float)(Math.Ceiling(chars / perLine) * size * 1.2));
+}
+static bool Overlaps(RectangleF a, RectangleF b) => a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom;
+static List<Layout.Placed> Place(RectangleF[] boxes, int[] chars, float right) =>
+    Layout.Arrange(boxes, [.. boxes.Select(_ => 14.0)], 10, right, (i, size, width) => FakeText(chars[i], size, width));
+// Tight lines: the OCR boxes overlap by 6 px, and the middle translation needs two lines
+var tight = Place([new(0, 0, 200, 24), new(0, 18, 200, 24), new(0, 36, 200, 24)], [20, 80, 20], 200);
+Check(!Overlaps(tight[0].Box, tight[1].Box) && !Overlaps(tight[1].Box, tight[2].Box) && !Overlaps(tight[0].Box, tight[2].Box),
+      "tight lines: no translation covers another");
+Check(tight[1].Box.Height >= FakeText(80, tight[1].Size, tight[1].Box.Width).Height && tight[0].Box.Top == 0 && tight[2].Box.Top > 36,
+      "a translation that needs more lines grows, and the lines below move down");
+var roomy = Place([new(0, 0, 100, 20), new(0, 20, 300, 20)], [40, 10], 300);
+Check(roomy[0].Box.Width > 100 && roomy[0].Box.Height == 20 && roomy[1].Box.Top == 20, "a long translation uses the free room to its right before growing");
+var sideBySide = Place([new(0, 0, 100, 20), new(150, 0, 100, 20)], [40, 10], 400);
+Check(sideBySide[0].Box.Right <= 150 && sideBySide[1].Box == new RectangleF(150, 0, 100, 20), "...but not past the block next to it");
+var row = Place([new(0, 0, 100, 30), new(97, 5, 60, 20)], [10, 5], 400);
+Check(row[1].Box.Top == 5 && !Overlaps(row[0].Box, row[1].Box), "pieces of a row whose boxes touch stay side by side");
+var spaced = Place([new(22, 19, 272, 28), new(22, 55, 342, 26)], [20, 30], 400);
+Check(spaced[0].Box == new RectangleF(22, 19, 272, 28) && spaced[1].Box == new RectangleF(22, 55, 342, 26), "text that fits does not move");
 Check(Layout.Median([(250, 250, 250), (0, 0, 0), (252, 252, 252)]) == (250, 250, 250), "background color = median (ignores the text pixels)");
 Check(Layout.IsDark((32, 44, 51)) && !Layout.IsDark((239, 231, 222)), "dark background -> white text; light background -> black text");
 
