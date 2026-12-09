@@ -33,6 +33,14 @@ OcrLine[] twoBubbles = [new("早く逃げろ!", new RectangleF(10, 40, 30, 200))
 Check(ReadingOrder.Sort(twoBubbles).Count == 2, "vertical manga: separate bubbles are not joined");
 OcrLine[] rows = [new("B", new RectangleF(200, 10, 50, 20)), new("C", new RectangleF(10, 50, 50, 20)), new("A", new RectangleF(10, 12, 50, 20))];
 Check(string.Concat(ReadingOrder.Sort(rows).Select(l => l.Text)) == "ABC", "horizontal text: by rows, left to right");
+OcrLine[] splitAtComma = [new("哈哈好啊，", new RectangleF(31, 115, 76, 24)), new("七点见", new RectangleF(104, 112, 59, 28))];
+var rejoined = ReadingOrder.Sort(splitAtComma);
+Check(rejoined is [{ Text: "哈哈好啊，七点见" }] && rejoined[0].Box == RectangleF.FromLTRB(31, 112, 163, 140), "a line the OCR split at a comma is joined back, without a space");
+OcrLine[] latinPieces = [new("Let's go eat", new RectangleF(10, 10, 90, 20)), new("hot pot", new RectangleF(103, 11, 50, 20))];
+OcrLine[] menu = [new("File", new RectangleF(10, 10, 30, 20)), new("Edit", new RectangleF(60, 10, 30, 20))];
+OcrLine[] titleAndBadge = [new("Settings", new RectangleF(10, 10, 120, 40)), new("v2", new RectangleF(133, 22, 20, 16))];
+Check(ReadingOrder.Sort(latinPieces) is [{ Text: "Let's go eat hot pot" }] && ReadingOrder.Sort(menu).Count == 2 && ReadingOrder.Sort(titleAndBadge).Count == 2,
+      "Latin pieces are joined with a space; menu items and text of another size stay apart");
 
 // Fitting the translation into the original box (fake measurer: 30 chars in a 100 px wide, 40 px tall box)
 static double FakeHeight(int chars, double size) => size * 1.2 * Math.Ceiling(chars * size * 0.5 / 100);
@@ -128,6 +136,18 @@ Check(vertical.Count == 1 && vertical[0].Text.StartsWith("やばい") && vertica
 var spanish = Text("08_es_chat");
 Check(spanish.Contains("niño") && spanish.Contains("¿te parece"), "OCR Spanish with ñ and ¿ (re-read with the Latin model)");
 Check(Text("07_en_game").Contains("lowkey insane"), "OCR English");
+// One of the snips of the chat image (a third of 400 tried) where the OCR breaks "哈哈好啊，七点见" in two.
+using (var chat = SkiaSharp.SKBitmap.Decode(Path.Combine(phase0, "test-images", "02_zh_hans_chat_dark.png")))
+using (var padded = new SkiaSharp.SKBitmap(chat.Width + 20, chat.Height + 20))
+using (var snip = new SkiaSharp.SKBitmap())
+{
+    using (var canvas = new SkiaSharp.SKCanvas(padded)) { canvas.Clear(chat.GetPixel(2, 2)); canvas.DrawBitmap(chat, 10, 10); }
+    padded.ExtractSubset(snip, new SkiaSharp.SKRectI(9, 9, 377, 187));
+    using var image = SkiaSharp.SKImage.FromBitmap(snip);
+    using var png = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+    var chatLines = ocr.Read(png.ToArray());
+    Check(chatLines.Count == 3 && chatLines[2].Text == "哈哈好啊，七点见", "OCR chat snip that used to split a line in two: read as one line");
+}
 
 // Real translations, only when asked (each uses 1 of the 1,000 free daily requests)
 if (args.Contains("--groq"))
