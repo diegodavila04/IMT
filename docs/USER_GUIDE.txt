@@ -61,7 +61,7 @@ HOW TO USE IT
       ✨ Detected language ▾    change it if it was detected wrong
       Target language ▾         language to translate into (has a search box)
       Show original             switches between the original and the translation
-      Copy                      copies the translation
+      Copy or Ctrl+C            copies the translation
       ✕, Esc or click outside   closes the translation
 - The app lives in the system tray: the blue "文" icon next to the clock (if
   you do not see it, it is inside the "^" arrow). Right-click the icon to
@@ -91,8 +91,10 @@ THE PANEL
 LIMITS AND COMMON PROBLEMS
 ==============================================================================
 - Groq's free plan allows about 1,000 translations a day and has a
-  per-minute limit (this may change). If you go over it, the app tells you:
-  wait a moment and try again.
+  per-minute limit (this may change). If you go over the per-minute limit,
+  the app waits a few seconds and tries again by itself; for longer waits it
+  tells you when to try again.
+- "Too much text for one translation": select a smaller area.
 - "Your Groq key is missing": paste your key in the panel (step 4).
 - "Windows couldn't unlock your saved Groq key": wait a moment and try
   again. If it keeps happening, paste the key again (step 4).

@@ -8,7 +8,7 @@ using Imt.Core;
 
 namespace Imt;
 
-/// Google-style language list: search box, "Recientes", then every language.
+/// Google-style language list: search box, "Recent", then every language.
 static class LanguagePicker
 {
     public static void Show(FrameworkElement anchor, IReadOnlyList<string> recent, bool withDetect, Action<string> picked, Action closed)

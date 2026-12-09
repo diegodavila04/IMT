@@ -23,3 +23,5 @@ Copy-Item (Join-Path $PSScriptRoot 'LICENSE'), (Join-Path $PSScriptRoot 'THIRD_P
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
 'Package ready: {0} ({1:N0} MB)' -f $zip, ((Get-Item $zip).Length / 1MB)
+# Publish it with the download: the app is not code-signed, so this is how people check they got the real file.
+'SHA-256: {0}' -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()

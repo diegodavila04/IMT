@@ -35,7 +35,7 @@ Win+Shift+Q → frozen screenshot per monitor (per-monitor DPI aware)
 ```
 
 Only the recognized **text** is sent to Groq. The API key is stored with Windows DPAPI, so only the same Windows
-user on the same PC can decrypt it.
+user on the same PC can decrypt it. [SECURITY.md](SECURITY.md) has the details and how to report a vulnerability.
 
 ## Engineering notes
 
@@ -99,7 +99,8 @@ package.ps1         Builds the self-contained zip to share
 
 ## Limitations
 
-- Translation needs internet and a Groq account; the free plan allows about 1,000 translations a day.
+- Translation needs internet and a Groq account; the free plan allows about 1,000 translations a day and has a
+  per-minute limit (short waits are retried automatically).
 - Exclusive full-screen games can cover the overlay; borderless window mode works.
 - DRM-protected video is captured as black.
 - The executable is not code-signed, so Windows SmartScreen warns the first time it runs.

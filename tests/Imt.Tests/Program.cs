@@ -52,6 +52,41 @@ Check(messy.Groups.Count == 2 && messy.Groups[0].Ids.SequenceEqual([1]) && messy
 Check(ThrowsTranslatorError(() => Translator.Parse(Envelope("this is not JSON"), 2))
       && ThrowsTranslatorError(() => Translator.Parse("{}", 2))
       && ThrowsTranslatorError(() => Translator.Parse(Envelope("""{"groups":[]}"""), 2)), "broken answer -> clear message for the user");
+static string? ErrorOf(Func<Task> action)
+{
+    try { action().GetAwaiter().GetResult(); return null; }
+    catch (TranslatorException e) { return e.Message; }
+}
+var cutOff = JsonSerializer.Serialize(new { choices = new[] { new { finish_reason = "length", message = new { content = """{"groups":[{"ids":[1],"te""" } } } });
+Check(ErrorOf(() => { Translator.Parse(cutOff, 1); return Task.CompletedTask; }) == "Too much text for one translation. Select a smaller area.", "answer cut off at max_tokens -> asks for a smaller area");
+
+// Groq limits: how long to wait, and one automatic retry (fake HTTP replies, no network)
+static HttpResponseMessage Reply(int code, string body = "", params (string Name, string Value)[] headers)
+{
+    var reply = new HttpResponseMessage((System.Net.HttpStatusCode)code) { Content = new StringContent(body) };
+    foreach (var (name, value) in headers) reply.Headers.TryAddWithoutValidation(name, value);
+    return reply;
+}
+Check(Translator.Duration("7.66s") == TimeSpan.FromSeconds(7.66) && Translator.Duration("2m59.5s") == TimeSpan.FromSeconds(179.5)
+      && Translator.Duration("134ms") == TimeSpan.FromSeconds(0.134) && Translator.Duration("1h0m0s") == TimeSpan.FromHours(1)
+      && Translator.Duration("soon") is null && Translator.Duration("") is null, "Groq durations (7.66s, 2m59.5s, 134ms, 1h0m0s) are read");
+Check(Translator.RetryWait(Reply(429, "", ("retry-after", "7")).Headers) == TimeSpan.FromSeconds(7)
+      && Translator.RetryWait(Reply(429, "", ("x-ratelimit-remaining-tokens", "0"), ("x-ratelimit-reset-tokens", "6.5s"),
+                                              ("x-ratelimit-remaining-requests", "12"), ("x-ratelimit-reset-requests", "3m")).Headers) == TimeSpan.FromSeconds(6.5)
+      && Translator.RetryWait(Reply(429).Headers) is null, "wait after a 429: retry-after, else the reset of the limit that ran out");
+var translated = Envelope("""{"source_language":"English","groups":[{"ids":[1],"text":"Hola"}]}""");
+var shortLimit = new Replies(() => Reply(429, "", ("retry-after", "0")), () => Reply(200, translated));
+var waitNote = "";
+var retried = await new Translator(new HttpClient(shortLimit)).TranslateAsync(["Hello"], "Spanish", null, "test-key", Translator.DefaultModel, CancellationToken.None, note => waitNote = note);
+Check(retried.Groups[0].Text == "Hola" && shortLimit.Calls == 2 && waitNote.StartsWith("Groq's per-minute limit"), "a short 429 is retried once, and the user is told why");
+var invalidJson = new Replies(() => Reply(400, """{"error":{"code":"json_validate_failed"}}"""), () => Reply(200, translated));
+var again = await new Translator(new HttpClient(invalidJson)).TranslateAsync(["Hello"], "Spanish", null, "test-key", Translator.DefaultModel, CancellationToken.None);
+Check(again.Groups.Count == 1 && invalidJson.Calls == 2, "a reply that failed Groq's JSON check is retried once");
+var longLimit = new Replies(() => Reply(429, "", ("retry-after", "150")));
+Check(ErrorOf(() => new Translator(new HttpClient(longLimit)).TranslateAsync(["Hello"], "Spanish", null, "test-key", Translator.DefaultModel, CancellationToken.None)) == "You reached Groq's free limit. Try again in 3 min."
+      && longLimit.Calls == 1, "a long 429 is not retried, and says how long to wait");
+var tooBig = new Replies(() => Reply(413));
+Check(ErrorOf(() => new Translator(new HttpClient(tooBig)).TranslateAsync(["Hello"], "Spanish", null, "test-key", Translator.DefaultModel, CancellationToken.None)) == "Too much text for one translation. Select a smaller area.", "a request too large for Groq asks for a smaller area");
 
 // Language list
 Check(Languages.Matches("Japanese", " JAPA ") && Languages.Matches("Chinese (Traditional)", "tradítional") && !Languages.Matches("English", "chinese"), "language search ignores case and accents");
@@ -116,3 +151,10 @@ if (args.Contains("--groq"))
 
 Console.WriteLine(failures == 0 ? "\nAll tests passed." : $"\n{failures} test(s) failed.");
 return failures == 0 ? 0 : 1;
+
+/// Fake HTTP: answers each request with the next reply and counts the calls.
+sealed class Replies(params Func<HttpResponseMessage>[] replies) : HttpMessageHandler
+{
+    public int Calls { get; private set; }
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(replies[Calls++]());
+}

@@ -106,7 +106,7 @@ sealed class ResultWindow : Window
         _source = ToolButton("✨ Detecting…", "Source language");
         _target = ToolButton($"{settings.TargetLanguage} ▾", "Target language");
         _toggle = ToolButton("Show original", "Switches between the original text and the translation");
-        var copy = ToolButton("Copy", "Copies the translation");
+        var copy = ToolButton("Copy", "Copies the translation (Ctrl+C)");
         var close = ToolButton("✕", "Close (Esc)");
         AutomationProperties.SetName(close, "Close");
         _source.Click += (_, _) => OpenPicker(_source, withDetect: true, l => { _sourceOverride = l == Languages.Detect ? null : l; _ = Translate(); });
@@ -142,7 +142,12 @@ sealed class ResultWindow : Window
         Loaded += async (_, _) => { Activate(); await Run(); };
         Closing += (_, _) => _closing = true;
         Deactivated += (_, _) => { if (!_pickerOpen && !_closing) Close(); };
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !_pickerOpen) Close(); };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (_pickerOpen) return; // its search box gets the keys
+            if (e.Key == Key.Escape) Close();
+            else if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control) { Copy(); e.Handled = true; }
+        };
         Closed += (_, _) => _cts.Cancel();
     }
 
@@ -191,7 +196,8 @@ sealed class ResultWindow : Window
             var apiKey = _settings.ApiKey ?? throw new TranslatorException(_settings.ApiKeyProtected is null
                 ? "Your Groq key is missing. Add it in the panel (tray icon)."
                 : "Windows couldn't unlock your saved Groq key. Try again in a moment.");
-            var result = await _translator.TranslateAsync([.. _lines.Select(l => l.Text)], _settings.TargetLanguage, _sourceOverride, apiKey, _settings.Model, ct);
+            var result = await _translator.TranslateAsync([.. _lines.Select(l => l.Text)], _settings.TargetLanguage, _sourceOverride, apiKey, _settings.Model, ct,
+                onWait: text => { if (!ct.IsCancellationRequested) _status.Text = text; });
             _cache[key] = result;
             if (!ct.IsCancellationRequested) Display(result);
         }
